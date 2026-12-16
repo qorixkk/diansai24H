@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小车状态监视器 · LoRa</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f6;color:#162c36;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif;--green:#007969;--orange:#d96126;--muted:#5b7079}
+main{width:min(1080px,94%);margin:4vh auto}
+header,.row,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:22px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:.02em}
+h2{font-size:17px}
+small,p,label{color:var(--muted);font-size:14px}
+button{font:inherit;font-weight:600;border:1px solid #c6d3d6;background:white;color:inherit;border-radius:8px;padding:10px 19px;cursor:pointer}
+button:disabled{opacity:.48;cursor:default}
+#connect{background:var(--green);color:white;border-color:var(--green)}
+#link{color:var(--green);font-weight:650}
+#link.warn{color:#a54215}
+section{padding:21px 23px;border:1px solid #dae3e5;border-radius:14px;background:white;min-width:0}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(4,1fr);margin:14px 0}
+strong,b,code{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+strong{font-size:clamp(29px,4vw,40px);display:inline-block;margin:5px 4px 0 0;line-height:1.25}
+#mode{font:700 26px/1.6 system-ui}
+.left{color:var(--green)}.right{color:var(--orange)}
+.details{grid-template-columns:1.8fr 1fr}
+#bits{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:20px 0 9px}
+#bits b{display:grid;place-items:center;border-radius:6px;background:#eef3f4;color:#5b7079;height:42px}
+#bits .black{background:#19333f;color:white}
+canvas{display:block;width:100%;height:178px;margin-top:12px}
+code{display:block;margin-top:10px;overflow-wrap:anywhere;font-size:14px}
+hr{margin:16px 0;border:0;border-top:1px solid #e3e9eb}
+#hint{margin-top:12px}
+#data.stale{opacity:.55}
+@media(max-width:760px){main{margin:20px auto}.grid{grid-template-columns:repeat(2,1fr)}.details{grid-template-columns:1fr}section{padding:15px}.actions{gap:8px}button{padding:8px 14px}}
+</style>
+<main>
+<header>
+  <div><small>MSPM0G3507　/　ATK-MW1268D</small><h1>小车状态监视器</h1></div>
+  <div class="actions"><span id="link" role="status">未连接</span><button id="save" disabled>导出 CSV</button><button id="connect">连接串口</button></div>
+</header>
+<section>
+  <div class="row"><h2 id="mode">等待数据</h2><span id="task">任务 —　阶段 —　圈数 —</span><span id="imu">IMU —</span></div>
+  <p id="hint">连接电脑端 LoRa 接收器，选择 USB 转串口的 COM 口。串口参数 115200 / 8N1。</p>
+</section>
+<div id="data">
+  <div class="grid">
+    <section><p>左轮速度</p><strong id="left" class="left">—</strong> <small>cm/s</small></section>
+    <section><p>右轮速度</p><strong id="right" class="right">—</strong> <small>cm/s</small></section>
+    <section><p>累计航向</p><strong id="yaw">—</strong> <small>°</small></section>
+    <section><p>上电时间</p><strong id="time">—</strong> <small>s</small></section>
+  </div>
+  <div class="grid details">
+    <section>
+      <div class="row"><h2>轮速趋势</h2><small><span class="left">● 左轮</span>　<span class="right">● 右轮</span>　最近 100 帧</small></div>
+      <canvas id="plot" aria-label="最近一百帧左右轮速度曲线"></canvas>
+    </section>
+    <section>
+      <div class="row"><h2>灰度传感器</h2><b id="gray">—</b></div>
+      <div id="bits"></div><p>通道 0 至 7，深色表示检测到黑线</p>
+      <hr>
+      <div class="row"><label>有效帧</label><b id="count">0</b></div>
+      <div class="row"><label>格式或校验错误</label><b id="bad">0</b></div>
+    </section>
+  </div>
+</div>
+<section><div class="row"><h2>最近一帧</h2><small id="age">尚未接收</small></div><code id="raw">—</code></section>
+<p style="margin:14px 2px">只读监视 · 数据保存在本页，最多导出最近 18000 帧。重新连接或关闭页面前请先导出。</p>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const put = (id, value) => { $(id).textContent = value; };
+const samples = [];
+let port, reader, closing = false, last = 0, received = 0, errors = 0, pending = '';
+for (let i=0; i<8; i++) {
+  const bit = document.createElement('b');
+  bit.textContent = i;
+  $('bits').append(bit);
+}
+function status(text, hint, warn = false) {
+  put('link',text);
+  put('hint',hint);
+  $('link').classList.toggle('warn',warn);
+  $('data').classList.toggle('stale',warn || !port);
+}
+function plot(){
+  const canvas=$('plot'), w=canvas.clientWidth, h=canvas.clientHeight;
+  const scale=window.devicePixelRatio || 1;
+  canvas.width=w*scale; canvas.height=h*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  const frames=samples.slice(-100);
+  const max=Math.max(60,...frames.map(d=>Math.ceil(Math.max(Math.abs(d.L),Math.abs(d.R))/20)*20));
+  const y=v=>h/2-v*(h/2-13)/max;
+  ctx.fillStyle='#627780'; ctx.font='12px Consolas, monospace';
+  for(const v of [max,max/2,0,-max/2,-max]){
+    ctx.fillText(v,1,y(v)+4);
+    ctx.strokeStyle=v?'#e6edef':'#b5c6cc';
+    ctx.beginPath(); ctx.moveTo(40,y(v)); ctx.lineTo(w,y(v)); ctx.stroke();
+  }
+  for(const [key,color] of [['L','#007969'],['R','#d96126']]){
+    ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2;
+    frames.forEach((f,i)=>ctx.lineTo(40+(w-44)*(100-frames.length+i)/99,y(f[key])));
+    ctx.stroke();
+    if(frames.length){
+      ctx.fillStyle=color; ctx.beginPath(); ctx.arc(w-4,y(frames.at(-1)[key]),3,0,2*Math.PI); ctx.fill();
+    }
+  }
+}
+function render(f){
+  put('mode',f ? {STOP:'已停 / 待机',WAIT:'发车倒计时',RUN:'行驶中'}[f.mode] : '等待数据');
+  put('task',f ? '任务 '+f.task+'　阶段 '+f.stage+'　圈数 '+f.lap : '任务 —　阶段 —　圈数 —');
+  put('imu', f ? ['IMU 正常','未检测到 IMU','IMU 配置异常'][f.imu] || 'IMU 异常' : 'IMU —');
+  put('left',f?.L ?? '—'); put('right',f?.R ?? '—');
+  put('yaw',f && !f.imu ? f.yaw : '—');
+  put('gray',f ? '0x'+f.gray : '—'); put('time', f ? (f.ms/1000).toFixed(1) : '—');
+  Array.from($('bits').children).forEach((b,i)=>b.classList.toggle('black',!!f && !(parseInt(f.gray,16)&(1<<i))));
+  put('count',received); put('bad',errors); plot();
+}
+function ingest(chunk){
+  const lines=(pending+chunk).split('\n');
+  pending=lines.pop().slice(-256);
+  for(let line of lines){
+    line=line.replace(/\r$/,'');
+    if(!line) continue;
+    const m=/^CAR n=(\d+) ms=(\d+) T=(-?\d+) S=(-?\d+) lap=(-?\d+) (STOP|WAIT|RUN) L=(-?\d+) R=(-?\d+) yaw=(-?\d+) gray=([A-F0-9]{2}) imu=(\d+)\*([A-F0-9]{2})$/.exec(line);
+    let check=0;
+    for(let i=0;i<line.length-3;i++) check^=line.charCodeAt(i);
+    if(!m || check!==parseInt(m[12],16)){put('bad',++errors);continue;}
+    const f={pc_time:new Date().toISOString(),n:+m[1],ms:+m[2],task:+m[3],stage:+m[4],
+      lap:+m[5],mode:m[6],L:+m[7],R:+m[8],yaw:+m[9],gray:m[10],imu:+m[11]};
+    samples.push(f); if(samples.length>18000) samples.shift();
+    last=Date.now(); received++;
+    $('save').disabled=false;
+    status('接收中','轮速单位为 cm/s，航向为多圈累计角度。');
+    put('raw',line); put('age','刚刚'); render(f);
+  }
+}
+setInterval(()=>{
+  if(!last) return;
+  const age=Date.now()-last;
+  put('age',(age/1000).toFixed(1)+' 秒前');
+  if(port && !closing && age>2000) status('数据超时','保留最后一帧。请检查小车供电、无线参数和串口连接。',true);
+},500);
+$('save').onclick=()=>{
+  if(!samples.length) return;
+  const csv=['pc_time_utc,seq,uptime_ms,task,stage,lap,mode,left_cm_s,right_cm_s,yaw_deg,gray_hex,imu_status',
+             ...samples.map(f=>Object.values(f).join(','))].join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='car-'+Date.now()+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('connect').onclick=async()=>{
+  const button=$('connect');
+  button.disabled=true;
+  if(port){
+    closing=true;
+    await reader?.cancel().catch(()=>{});
+    return;
+  }
+  let msg='可重新选择接收器串口。', failed=false;
+  try{
+    const selected=await navigator.serial.requestPort();
+    await selected.open({baudRate:115200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+    port=selected;
+    samples.length=0; received=errors=last=0; pending='';
+    put('raw','—'); put('age','尚未接收'); render(null);
+    $('save').disabled=true;
+    status('串口已打开','等待有效状态帧。若一直没有数据，请检查收发两端的透传参数。');
+    reader=port.readable.getReader();
+    button.textContent='断开连接'; button.disabled=false;
+    const decoder=new TextDecoder();
+    while(!closing){
+      const {value,done}=await reader.read();
+      if(done) break;
+      ingest(decoder.decode(value,{stream:true}));
+    }
+  }catch(e){
+    failed=e.name!=='NotFoundError' && !closing;
+    if(failed) msg='串口连接失败或已断开。请关闭占用该串口的程序后重试。 '+e.message;
+  }finally{
+    reader?.releaseLock(); reader=null;
+    await port?.close().catch(()=>{});
+    port=null; closing=false;
+    button.textContent='连接串口'; button.disabled=false;
+    status('未连接',msg,failed);
+  }
+};
+window.addEventListener('resize',plot);
+plot();
+if(!navigator.serial){
+  $('connect').disabled=true;
+  status('串口不可用','请用电脑版 Chrome 或 Edge 打开本地 HTML 文件。',true);
+}
+</script>
+</html>

@@ -1,0 +1,65 @@
+﻿{
+    "cmake.useCMakePresets":  "always",
+    "openocd-tools.path":  "D:/xpack-openocd-0.12.0-7-win32-x64/xpack-openocd-0.12.0-7/bin/openocd.exe",
+    "clangd.arguments":  [
+                             "--compile-commands-dir=${workspaceFolder}/build",
+                             "--query-driver=${env:ARM_GCC_ROOT}/bin/arm-none-eabi-gcc.exe,C:/ti/gcc_arm_none_eabi_9_2_1/bin/arm-none-eabi-gcc.exe"
+                         ],
+    "C_Cpp.intelliSenseEngine":  "disabled",
+    "files.associations":  {
+                               "*.lds":  "plaintext"
+                           },
+    "background.enabled":  false,
+    "workbench.colorCustomizations":  {
+                                          "activityBar.background":  "#2a141f",
+                                          "activityBar.foreground":  "#ffd9e8",
+                                          "activityBar.activeBorder":  "#ff8fb8",
+                                          "activityBarBadge.background":  "#f05f9a",
+                                          "activityBarBadge.foreground":  "#ffffff",
+                                          "sideBar.background":  "#21121a",
+                                          "sideBar.foreground":  "#f8dbe6",
+                                          "sideBarTitle.foreground":  "#ffd9e8",
+                                          "editorGroupHeader.tabsBackground":  "#1b0d14",
+                                          "tab.activeBackground":  "#321827",
+                                          "tab.activeForeground":  "#ffe9f1",
+                                          "tab.inactiveBackground":  "#1f1018",
+                                          "tab.inactiveForeground":  "#d7a9bb",
+                                          "titleBar.activeBackground":  "#2d1522",
+                                          "titleBar.activeForeground":  "#ffe9f1",
+                                          "statusBar.background":  "#341727",
+                                          "statusBar.foreground":  "#ffe9f1",
+                                          "statusBar.debuggingBackground":  "#b3366f",
+                                          "panel.background":  "#1f1018",
+                                          "panelTitle.activeForeground":  "#ffb4cf",
+                                          "editorCursor.foreground":  "#ff8fb8",
+                                          "editor.selectionBackground":  "#ff8fb844",
+                                          "editor.lineHighlightBackground":  "#ffffff0d"
+                                      },
+    "VsCodeTaskButtons.showCounter":  false,
+    "VsCodeTaskButtons.tasks":  [
+                                    {
+                                        "label":  "$(tools) SysConfig",
+                                        "task":  "Open TI SysConfig",
+                                        "tooltip":  "Open M0.syscfg in TI SysConfig",
+                                        "alignment":  "left"
+                                    },
+                                    {
+                                        "label":  "$(build) Build",
+                                        "task":  "Build MSPM0",
+                                        "tooltip":  "Build the MSPM0 firmware",
+                                        "alignment":  "left"
+                                    },
+                                    {
+                                        "label":  "$(trash) Clean",
+                                        "task":  "Clean MSPM0",
+                                        "tooltip":  "Clean the MSPM0 build output",
+                                        "alignment":  "left"
+                                    },
+                                    {
+                                        "label":  "$(zap) Flash",
+                                        "task":  "Flash (OpenOCD + DAPLink)",
+                                        "tooltip":  "Flash firmware through DAPLink",
+                                        "alignment":  "left"
+                                    }
+                                ]
+}

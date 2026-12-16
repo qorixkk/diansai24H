@@ -1,0 +1,79 @@
+﻿{
+    "version":  "2.0.0",
+    "tasks":  [
+                  {
+                      "label":  "Open TI SysConfig",
+                      "type":  "shell",
+                      "command":  "${env:SYSCONFIG_ROOT}\\sysconfig_gui.bat",
+                      "args":  [
+                                   "--compiler",
+                                   "gcc",
+                                   "-s",
+                                   "${env:MSPM0_SDK_ROOT}\\.metadata\\product.json",
+                                   "-o",
+                                   "${workspaceFolder}",
+                                   "${workspaceFolder}\\M0.syscfg"
+                               ],
+                      "problemMatcher":  [
+
+                                         ],
+                      "presentation":  {
+                                           "reveal":  "silent",
+                                           "panel":  "shared"
+                                       }
+                  },
+                  {
+                      "label":  "Flash (OpenOCD + DAPLink)",
+                      "type":  "shell",
+                      "command":  "D:/xpack-openocd-0.12.0-7-win32-x64/xpack-openocd-0.12.0-7/bin/openocd.exe",
+                      "args":  [
+                                   "-f",
+                                   "${workspaceFolder}/openocd.cfg",
+                                   "-c",
+                                   "program build/M0.elf verify reset exit"
+                               ],
+                      "problemMatcher":  [
+
+                                         ]
+                  },
+                  {
+                      "label":  "Build MSPM0",
+                      "type":  "shell",
+                      "command":  "cmake",
+                      "args":  [
+                                   "--build",
+                                   "--preset",
+                                   "gcc",
+                                   "--parallel"
+                               ],
+                      "options":  {
+                                      "cwd":  "${workspaceFolder}"
+                                  },
+                      "problemMatcher":  [
+                                             "$gcc"
+                                         ],
+                      "group":  {
+                                    "kind":  "build",
+                                    "isDefault":  true
+                                }
+                  },
+                  {
+                      "label":  "Clean MSPM0",
+                      "type":  "shell",
+                      "command":  "cmake",
+                      "args":  [
+                                   "--build",
+                                   "--preset",
+                                   "gcc",
+                                   "--target",
+                                   "clean"
+                               ],
+                      "options":  {
+                                      "cwd":  "${workspaceFolder}"
+                                  },
+                      "problemMatcher":  [
+
+                                         ]
+                  }
+              ]
+}
