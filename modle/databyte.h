@@ -170,6 +170,13 @@ typedef struct {
     uint8_t check_sum;                           /* 累加校验和 */
 } FrameParse_t;
 
+typedef struct {                                 /* 保存一份已通过校验的 UART3 数据帧。 */
+    uint32_t number;                             /* 从上电开始累计的有效接收帧号。 */
+    uint32_t ms;                                 /* 主循环解析出完整帧时的车端毫秒数。 */
+    uint16_t size;                               /* 含帧头、长度、校验和帧尾的总字节数。 */
+    uint8_t bytes[MAX_DATA_LEN + 6U];            /* 数据区另加六个协议字节，可容纳最大帧。 */
+} UartSnapshot;                                  /* 只在主循环中访问，中断仍然只负责入队。 */
+
 /* 三轴向量，用于陀螺仪、加速度计和姿态算法输入 */
 typedef struct {
     float x;                                     /* X 轴数值 */
