@@ -33,6 +33,12 @@ typedef double fp64;                 /* 64 位浮点数 */
 #define FRAME_TAIL2 0xCC                         /* 串口数据帧帧尾字节 2 */
 #define MAX_DATA_LEN 256                         /* 串口数据帧最大有效数据长度 */
 
+typedef enum {                                      /* 软件用途必须与模块实际的 MD0 电平一致。 */
+    LORA_PORT_OFF = 0,                              /* 上电后驱动尚未初始化，不接受收发请求。 */
+    LORA_PORT_DATA,                                 /* MD0 为低电平时使用串口透传。 */
+    LORA_PORT_AT                                    /* MD0 为高电平时使用 AT 配置指令。 */
+} LoRaPortMode;                                     /* 这里区分串口用途，不修改模块的无线工作模式。 */
+
 //vofa定义
 #define VOFA_CHANNEL_COUNT  6
 #define VOFA_FRAME_TAIL_SIZE 4

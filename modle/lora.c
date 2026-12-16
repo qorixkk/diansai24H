@@ -21,9 +21,6 @@ bool LoRa_TxBusy(void)                         /* 查询本地缓存和 UART 是
 
 bool LoRa_Init(LoRaPortMode mode)              /* 在 SYSCFG_DL_init 之后指定当前的串口用途。 */
 {                                              /* 硬件引脚、电平和波特率由接线及 SysConfig 决定。 */
-    if (mode != LORA_PORT_DATA && mode != LORA_PORT_AT) { /* 只允许透传或 AT 配置两种用途。 */
-        return false;                          /* 非法参数不会改变原有工作状态。 */
-    }                                          /* 模式合法后再检查 UART。 */
     if (!DL_UART_Main_isEnabled(LORA_UART) || LoRa_TxBusy()) { /* 未使能或仍在发送时不能切换。 */
         return false;                          /* 保留原有发送进度，禁止截断当前帧。 */
     }                                          /* 此时已没有待发送的旧数据。 */

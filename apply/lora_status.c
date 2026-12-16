@@ -2,9 +2,10 @@
 #include "app_config.h"                       /* 读取上报间隔与圆周率常量。 */
 #include "Delay.h"                            /* 获取系统启动后的毫秒计数。 */
 #include "lora.h"                             /* 通过底层驱动提交数据，应用层不操作 UART。 */
+#include "motor.h"                            /* 读取已写入电机定时器的两路 PWM 占空比。 */
 #include <stdio.h>                            /* 使用有长度限制的 snprintf 组帧。 */
 
-static char line[128];                        /* 存放一行状态文本，驱动接收后持有独立副本。 */
+static char line[LORA_TX_CAPACITY + 1U];       /* 预留完整透传帧和文本结束符的空间。 */
 
 static int rounded(float value)               /* 将测量值四舍五入，避免引入浮点格式化库。 */
 {                                             /* 先排除异常值，防止转换整数时越界。 */
@@ -18,16 +19,22 @@ static uint16_t format_status(const Car_t *car, uint8_t imu_status, /* 整车数
                               uint16_t seq, uint32_t now)          /* 本帧序号与采样时间。 */
 {                                             /* 仅拼装一帧，不在这里发送。 */
     const Task_t *task = car->task;           /* 读取当前任务和阶段。 */
+    uint16_t duty_left, duty_right;           /* 占空比以千分数发送，避免浮点格式化。 */
+    PWM_GetDutyPermille(&duty_left, &duty_right); /* 从电机驱动获取同一时刻两路占空比。 */
     const char *mode = !task->Carstartflag ? "STOP" : /* 未启动时显示停车或待机。 */
                        (task->StartDelayTicks > 0 ? "WAIT" : "RUN"); /* 区分倒计时和行驶。 */
     int length = snprintf(line, sizeof(line), /* 保持电脑端已使用的字段顺序。 */
-        "CAR n=%u ms=%lu T=%d S=%d lap=%d %s L=%d R=%d yaw=%d gray=%02X imu=%u", /* 帧正文格式。 */
+        "CAR n=%u ms=%lu T=%d S=%d lap=%d %s L=%d R=%d yaw=%d gray=%02X imu=%u" /* 保留原有字段。 */
+        " XL=%d XR=%d PL=%u PR=%u",            /* 追加两路分段位移和两路占空比。 */
         (unsigned)seq, (unsigned long)now, task->TaskFlag, task->TaskState, /* 帧号、时间、任务和阶段。 */
         task->LapCount, mode,                 /* 当前圈数与运行状态。 */
         rounded(car->Motors->EncoderLeft->V), /* 左轮线速度，单位厘米每秒。 */
         rounded(car->Motors->EncoderRight->V), /* 右轮线速度，单位厘米每秒。 */
         rounded(car->IMU->YawTotalAngle * (180.0f / PI)), /* 累计偏航角由弧度换算为度。 */
-        (unsigned)car->GraySensor_t->BinaryData, (unsigned)imu_status); /* 灰度掩码与自检码。 */
+        (unsigned)car->GraySensor_t->BinaryData, (unsigned)imu_status, /* 灰度掩码与自检码。 */
+        rounded(car->Motors->EncoderLeft->X * 10.0f),  /* 左轮分段位移由厘米转为毫米。 */
+        rounded(car->Motors->EncoderRight->X * 10.0f), /* 右轮分段位移保留正负方向。 */
+        (unsigned)duty_left, (unsigned)duty_right);    /* 取值 0～1000，对应 0～100%。 */
 
     if (length <= 0 || (size_t)length + 6U > sizeof(line)) { /* 为星号、校验值、回车换行和结束符留位。 */
         return 0U;                            /* 丢弃格式化失败或被截断的帧。 */

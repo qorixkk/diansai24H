@@ -1,198 +1,665 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>小车状态监视器 · LoRa</title>
 <style>
+:root{--ink:#132f3c;--sub:#5d7180;--edge:#dbe4e9;--teal:#007d71;--orange:#d55b16;--red:#b52a35;--amber:#925100;--gap:16px;--pad:22px;--mono:"Cascadia Mono",Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:#f2f5f6;color:#162c36;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif;--green:#007969;--orange:#d96126;--muted:#5b7079}
-main{width:min(1080px,94%);margin:4vh auto}
-header,.row,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{margin-bottom:22px}
-h1,h2,p{margin:0}
-h1{font-size:clamp(24px,4vw,32px);letter-spacing:.02em}
-h2{font-size:17px}
-small,p,label{color:var(--muted);font-size:14px}
-button{font:inherit;font-weight:600;border:1px solid #c6d3d6;background:white;color:inherit;border-radius:8px;padding:10px 19px;cursor:pointer}
-button:disabled{opacity:.48;cursor:default}
-#connect{background:var(--green);color:white;border-color:var(--green)}
-#link{color:var(--green);font-weight:650}
-#link.warn{color:#a54215}
-section{padding:21px 23px;border:1px solid #dae3e5;border-radius:14px;background:white;min-width:0}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(4,1fr);margin:14px 0}
-strong,b,code{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
-strong{font-size:clamp(29px,4vw,40px);display:inline-block;margin:5px 4px 0 0;line-height:1.25}
-#mode{font:700 26px/1.6 system-ui}
-.left{color:var(--green)}.right{color:var(--orange)}
-.details{grid-template-columns:1.8fr 1fr}
-#bits{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:20px 0 9px}
-#bits b{display:grid;place-items:center;border-radius:6px;background:#eef3f4;color:#5b7079;height:42px}
-#bits .black{background:#19333f;color:white}
-canvas{display:block;width:100%;height:178px;margin-top:12px}
-code{display:block;margin-top:10px;overflow-wrap:anywhere;font-size:14px}
-hr{margin:16px 0;border:0;border-top:1px solid #e3e9eb}
-#hint{margin-top:12px}
-#data.stale{opacity:.55}
-@media(max-width:760px){main{margin:20px auto}.grid{grid-template-columns:repeat(2,1fr)}.details{grid-template-columns:1fr}section{padding:15px}.actions{gap:8px}button{padding:8px 14px}}
+[hidden]{display:none!important}
+body{margin:0;background:#f1f5f7;color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1320px,94%);margin:0 auto;padding:26px 0 22px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,2vw,29px);font-weight:750;line-height:1.28;letter-spacing:.02em}
+h2{font-size:17px;line-height:1.4;font-weight:700}
+small,.muted,footer{font-size:13px;color:var(--sub)}
+b{font-weight:650}
+.icon{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+.flex,header,.actions,.status,.tag,.scale,button,.select,.legend{display:flex;align-items:center}
+.spread,header{justify-content:space-between;gap:12px}
+header{margin-bottom:22px;flex-wrap:wrap;row-gap:16px}
+.brand{gap:13px}
+.logo{width:48px;height:48px;border-radius:14px;background:#087c72;color:#fff;display:grid;place-items:center}
+.logo svg{width:30px;height:30px;stroke-width:1.6}
+.brand small{display:block;font:12px var(--mono);letter-spacing:.04em;margin-top:4px}
+.actions{flex-wrap:wrap;gap:9px}
+button,select{border:1px solid #cfdce2;background:white;color:var(--ink);line-height:1.2;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;height:40px;border-radius:9px;padding:0 14px;white-space:nowrap;transition:background .13s}
+button{gap:7px;justify-content:center}
+button:disabled,select:disabled{color:#8998a3;border-color:#dbe4e8;background:#f8fafb;cursor:default}
+button:enabled:hover,select:enabled:hover{background:#f5fbfa;border-color:#71b3aa}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #209eae66;outline-offset:2px}
+#connect:enabled{background:var(--teal);color:white;border-color:var(--teal)}
+#connect:enabled:hover{background:#00665d}
+#connect.open:enabled{background:#fff;border-color:#bed4d1;color:var(--teal)}
+#pause[aria-pressed=true]{background:#e1f1ff;color:#155e94;border-color:#a6cbe8}
+.select{position:relative}
+select{appearance:none;padding:0 32px 0 13px;font-weight:500;font-variant-numeric:tabular-nums}
+.select svg{position:absolute;right:10px;pointer-events:none;width:15px}
+#link{gap:8px;color:#687986;font-weight:600;white-space:nowrap;padding-right:9px}
+#link:before,.dot{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+#link.live{color:#08774f}
+#link.error{color:var(--red)}
+#link.live:before{box-shadow:0 0 0 4px #e0f4ed}
+section{background:#fff;border:1px solid var(--edge);border-radius:15px;min-width:0;padding:var(--pad);box-shadow:0 2px 3px #29475604}
+section>h2,.section-title{margin-bottom:16px}
+.grid{display:grid;gap:var(--gap);margin-top:var(--gap);grid-template-columns:repeat(2,minmax(0,1fr))}
+.lower{grid-template-columns:1.78fr 1fr}
+.status{justify-content:space-between;gap:14px;min-height:74px;padding:16px var(--pad)}
+.status .flex{gap:10px;white-space:nowrap}
+#mode{font-size:20px;font-weight:700}
+.status .field{border-left:1px solid var(--edge);padding-left:clamp(16px,2.7vw,44px)}
+.field b{font-size:16px;font-variant-numeric:tabular-nums}
+.tag{border-radius:6px;padding:5px 10px;line-height:1.4;font-size:13px;font-weight:600;background:#f0f4f6;color:#526776;gap:6px}
+.tag.ok{background:#e3f5ed;color:#08774f}
+.tag.danger{background:#ffebeb;color:var(--red)}
+.tag.warn{background:#fff2d9;color:var(--amber)}
+.tag.blue{background:#e8f3ff;color:#155e94}
+.notice{padding:11px 17px;margin-bottom:10px;background:#fff5d8;border:1px solid #e8c469;color:#874b05;border-radius:10px;font-weight:600;gap:9px}
+.notice.error{background:#fff0ef;color:var(--red);border-color:#f1adad}
+.notice.info{background:#e9f4ff;border-color:#bfdaf4;color:#155e94}
+#hint{margin:10px 3px 0;font-size:13px;color:var(--sub)}
+.wheel{--accent:var(--teal);}
+.wheel.right{--accent:var(--orange);}
+.wheel{display:grid;grid-template-columns: .67fr 1.28fr 1.27fr 1.35fr;align-items:center;gap:12px}
+.wheel h2{gap:8px;white-space:nowrap}
+.wheel .dot{color:var(--accent);width:10px;height:10px}
+.metric{min-width:0;align-self:start}
+.metric small{display:block;margin-bottom:4px}
+.value{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;line-height:1.15;color:var(--sub);font-size:13px;min-height:36px}
+.value b{color:var(--ink);font:600 clamp(20px,1.85vw,27px)/1.3 var(--mono);letter-spacing:-.04em;overflow-wrap:anywhere}
+.speed b{color:var(--accent);font-size:clamp(27px,2.4vw,37px)}
+.track{height:5px;border-radius:4px;background:#e9eef1;overflow:hidden;margin-top:6px}
+.track i{display:block;height:100%;background:var(--accent);border-radius:4px;width:0}
+.legend{color:var(--sub);gap:7px;font-size:13px}
+.legend i{display:inline-block;width:17px;height:3px;border-radius:4px}
+.legend .l{background:var(--teal)}
+.legend .r{background:var(--orange);margin-left:7px}
+.chart-head,.chart-left,.stats,.foot-row{flex-wrap:wrap;gap:12px}
+.chart-left{column-gap:20px}
+.scale{border:1px solid #dfe7eb;background:#f1f5f7;border-radius:8px;padding:3px}
+.scale button{font-size:12px;border:1px solid transparent;border-radius:6px;height:27px;padding:0 10px;color:var(--sub);background:transparent}
+.scale [aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 1px 3px #223b441a;border-color:#e0e8ea}
+#graph{position:relative;margin:13px 0 6px}
+canvas{display:block;width:100%;height:200px;touch-action:pan-y}
+canvas.frozen{cursor:crosshair}
+#tooltip{position:absolute;pointer-events:none;top:6px;padding:10px 13px;background:#142f3bf5;color:white;border-radius:9px;box-shadow:0 4px 14px #1234;line-height:1.7;font-size:13px;white-space:pre-line;font-family:var(--mono)}
+#emptyPlot{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#emptyPlot span{background:#fff;color:#728490;padding:7px 14px;font-size:13px}
+#grayCard{display:flex;flex-direction:column}
+#grayCard.lost{border-color:#d95258;box-shadow:0 0 0 1px #d95258 inset;background:#fffafa}
+#gray{font:600 18px var(--mono)}
+#bits{display:grid;gap:7px;grid-template-columns:repeat(8,1fr);margin:24px 0 14px}
+#bits span{text-align:center;font:13px var(--mono);color:var(--sub)}
+#bits span:before{display:block;content:"";margin-bottom:8px;height:64px;background:#f1f5f7;border:1px solid #e2eaee;border-radius:8px}
+#bits .white:before{background:white;border-color:#cbd7df}
+#bits .black:before{background:#1e3d49;border-color:#1e3d49}
+#grayInfo{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto;border-top:1px solid var(--edge);padding-top:17px}
+#grayInfo .tag{font-size:15px}
+.stats{display:flex;align-items:stretch;margin:18px 0 15px;gap:0}
+.stat{flex:1;padding:0 16px;border-left:1px solid var(--edge)}
+.stat:first-child{padding:0;border:none}
+.stat:last-child{padding-right:0}
+.stat b{display:block;font:600 21px/1.6 var(--mono)}
+#bad.nonzero{color:var(--red)}
+code{display:block;margin-top:8px;padding:12px 14px;background:#f3f7f8;color:#385464;border-radius:8px;overflow-wrap:anywhere;font:13px/1.6 var(--mono);min-height:65px}
+#history{max-height:148px;overflow-y:auto;scrollbar-width:thin}
+.entry{display:grid;grid-template-columns:70px 1fr auto;align-items:center;gap:10px;font-size:13px;padding:9px 0;border-bottom:1px solid #ebf0f3}
+.entry time,.entry b{font-family:var(--mono)}
+.entry time{color:var(--sub)}
+.entry-head{font-size:12px;margin-top:6px;color:var(--sub)}
+#noHistory{padding:30px 0;text-align:center}
+footer{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;margin-top:15px}
+@media(min-width:1051px) and (max-height:960px){
+  :root{--gap:13px;--pad:18px}
+  main{padding:18px 0}
+  header{margin-bottom:16px}
+  .status{min-height:62px;padding-block:12px}
+  canvas{height:clamp(145px,19vh,180px)}
+  #history{max-height:120px}
+  .stats{margin:12px 0}
+  footer{margin-top:10px}
+}
+@media(max-width:1190px){
+  :root{--pad:18px;--gap:12px}
+  button{padding:0 11px}
+  .actions{gap:7px}
+  .status{gap:11px}
+  .status .field{padding-left:14px}
+  .wheel{gap:8px;grid-template-columns:.68fr 1.25fr 1.3fr 1.25fr}
+  .value{gap:4px}
+  .lower{grid-template-columns:1.6fr 1fr}
+}
+@media(max-width:1050px){
+  header{align-items:center;gap:15px}
+  .actions{width:100%}
+  #link{margin-right:auto}
+  .status{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between}
+  .status .field{padding:0;border:0}
+  .wheel{grid-template-columns:repeat(3,1fr);gap:10px}
+  .wheel h2{grid-column:1/-1}
+  .lower{grid-template-columns:1.55fr 1fr}
+  .chart-left{column-gap:12px}
+  .stat{padding:0 9px}
+  #bits{gap:4px}
+}
+@media(max-width:820px){
+  .lower{grid-template-columns:1fr}
+  .wheel{grid-template-columns:1fr 1fr}
+  .wheel .metric:first-of-type{grid-column:1/-1}
+  #bits span:before{height:44px}
+  #grayInfo{margin-top:15px;padding-top:12px}
+  .status{grid-template-columns:repeat(3,auto)}
+}
+@media(max-width:700px){
+  :root{--pad:15px}
+  main{padding-top:18px;width:94%}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .actions{display:grid;grid-template-columns:repeat(2,1fr) 1.6fr;width:100%;gap:8px}
+  #link{grid-row:1;grid-column:1;padding:0}
+  #connect{grid-row:1;grid-column:3}
+  .select{grid-row:1;grid-column:2}
+  .select select{padding:0 24px 0 6px;width:100%;font-size:12px}
+  .select svg{right:5px}
+  button{padding:0 7px;gap:4px;font-size:13px}
+  .actions .icon{width:15px}
+  #save{white-space:normal}
+  .status{grid-template-columns:repeat(2,1fr);gap:12px;font-size:13px}
+  .status .flex{gap:6px;white-space:normal}
+  #mode{font-size:17px}
+  .wheel{grid-template-columns:1.05fr 1fr 1.1fr;gap:8px}
+  .metric{align-self:start}
+  .value{min-height:27px}
+  .wheel .metric:first-of-type{grid-column:auto}
+  .value b{font-size:21px}
+  .stat{flex-basis:50%;padding:4px 10px}
+  .stat:nth-child(odd){padding:4px 0;border:0}
+  .stats{margin:9px 0}
+  .chart-head{gap:8px}
+  .section-title{flex-wrap:wrap}
+  #bits span:before{height:39px}
+  .entry{grid-template-columns:60px 1fr auto;gap:6px}
+}
 </style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="radio" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
+  <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="plug" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5M5 8h14M7 8v5a5 5 0 0 0 10 0V8m-5 10v4"/></symbol>
+  <symbol id="notice" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></symbol>
+</svg>
 <main>
 <header>
-  <div><small>MSPM0G3507　/　ATK-MW1268D</small><h1>小车状态监视器</h1></div>
-  <div class="actions"><span id="link" role="status">未连接</span><button id="save" disabled>导出 CSV</button><button id="connect">连接串口</button></div>
+  <div class="brand flex">
+    <div class="logo"><svg class="icon"><use href="#radio"/></svg></div>
+    <div><h1>小车状态监视器</h1><small>MSPM0G3507 · ATK-MW1268D</small></div>
+  </div>
+  <div class="actions">
+    <span id="link" class="flex" role="status">未连接</span>
+    <button id="pause" aria-pressed="false" disabled><svg class="icon"><use href="#pauseIcon"/></svg><span>暂停</span></button>
+    <button id="clear" disabled><svg class="icon"><use href="#trash"/></svg>清空</button>
+    <button id="save" disabled><svg class="icon"><use href="#export"/></svg><span>导出 CSV (0)</span></button>
+    <label class="select" title="电脑端串口波特率 · 8N1">
+      <select id="baud" aria-label="串口波特率">
+        <option value="1200">1200 bps</option><option value="2400">2400 bps</option>
+        <option value="4800">4800 bps</option><option value="9600">9600 bps</option>
+        <option value="19200">19200 bps</option><option value="38400">38400 bps</option>
+        <option value="57600">57600 bps</option><option value="115200" selected>115200 bps</option>
+      </select><svg class="icon"><use href="#down"/></svg>
+    </label>
+    <button id="connect"><svg class="icon"><use href="#plug"/></svg><span>连接串口</span></button>
+  </div>
 </header>
-<section>
-  <div class="row"><h2 id="mode">等待数据</h2><span id="task">任务 —　阶段 —　圈数 —</span><span id="imu">IMU —</span></div>
-  <p id="hint">连接电脑端 LoRa 接收器，选择 USB 转串口的 COM 口。串口参数 115200 / 8N1。</p>
+<div class="notice flex" id="alert" role="status" hidden><svg class="icon"><use href="#notice"/></svg><span></span></div>
+<section class="status">
+  <div class="flex"><span id="mode">等待数据</span><span class="tag blue" id="paused" hidden>已暂停</span></div>
+  <div class="flex field"><small>任务</small><b id="task">—</b></div>
+  <div class="flex field"><small>阶段</small><b id="stage">—</b></div>
+  <div class="flex field"><small>圈数</small><b id="lap">—</b></div>
+  <div class="flex field"><small>累计航向</small><b id="yaw">—</b></div>
+  <div class="flex field"><small>上电时间</small><b id="time">—</b></div>
+  <div class="flex"><span id="imu" class="tag">IMU —</span></div>
 </section>
-<div id="data">
-  <div class="grid">
-    <section><p>左轮速度</p><strong id="left" class="left">—</strong> <small>cm/s</small></section>
-    <section><p>右轮速度</p><strong id="right" class="right">—</strong> <small>cm/s</small></section>
-    <section><p>累计航向</p><strong id="yaw">—</strong> <small>°</small></section>
-    <section><p>上电时间</p><strong id="time">—</strong> <small>s</small></section>
-  </div>
-  <div class="grid details">
-    <section>
-      <div class="row"><h2>轮速趋势</h2><small><span class="left">● 左轮</span>　<span class="right">● 右轮</span>　最近 100 帧</small></div>
-      <canvas id="plot" aria-label="最近一百帧左右轮速度曲线"></canvas>
-    </section>
-    <section>
-      <div class="row"><h2>灰度传感器</h2><b id="gray">—</b></div>
-      <div id="bits"></div><p>通道 0 至 7，深色表示检测到黑线</p>
-      <hr>
-      <div class="row"><label>有效帧</label><b id="count">0</b></div>
-      <div class="row"><label>格式或校验错误</label><b id="bad">0</b></div>
-    </section>
-  </div>
+<p id="hint">选择电脑端 LoRa 接收器对应的 COM 口。默认 115200 bps，8N1。</p>
+<div class="grid" id="wheels">
+  <section class="wheel">
+    <h2 class="flex"><i class="dot"></i>左轮</h2>
+    <div class="metric"><small>实时速度</small><div class="value speed"><b id="left">—</b>cm/s</div></div>
+    <div class="metric"><small>分段位移</small><div class="value"><b id="leftX">—</b>cm</div></div>
+    <div class="metric"><small>PWM 占空比</small><div class="value"><b id="leftPWM">—</b>%</div><div class="track"><i id="leftBar"></i></div></div>
+  </section>
+  <section class="wheel right">
+    <h2 class="flex"><i class="dot"></i>右轮</h2>
+    <div class="metric"><small>实时速度</small><div class="value speed"><b id="right">—</b>cm/s</div></div>
+    <div class="metric"><small>分段位移</small><div class="value"><b id="rightX">—</b>cm</div></div>
+    <div class="metric"><small>PWM 占空比</small><div class="value"><b id="rightPWM">—</b>%</div><div class="track"><i id="rightBar"></i></div></div>
+  </section>
 </div>
-<section><div class="row"><h2>最近一帧</h2><small id="age">尚未接收</small></div><code id="raw">—</code></section>
-<p style="margin:14px 2px">只读监视 · 数据保存在本页，最多导出最近 18000 帧。重新连接或关闭页面前请先导出。</p>
+<div class="grid lower">
+  <section>
+    <div class="flex spread chart-head">
+      <div class="flex chart-left"><h2>轮速趋势</h2><div class="legend"><i class="l"></i>左轮<i class="r"></i>右轮</div></div>
+      <div class="scale" role="group" aria-label="轮速纵轴量程">
+        <button id="auto" aria-pressed="true">自动缩放</button>
+        <button id="fixed" aria-pressed="false" title="固定在 −60 至 60 cm/s">固定 ±60</button>
+      </div>
+    </div>
+    <div id="graph">
+      <canvas id="plot" aria-label="左右轮速度曲线，暂停后可悬停或按左右键查看历史帧" tabindex="0"></canvas>
+      <div id="emptyPlot"><span>等待接收轮速数据</span></div>
+      <div id="tooltip" hidden></div>
+    </div>
+    <div class="flex spread foot-row"><small id="range">最近 100 帧 · cm/s</small><small id="plotHelp">暂停后可悬停查看历史帧</small></div>
+  </section>
+  <section id="grayCard">
+    <div class="flex spread"><h2>灰度传感器</h2><b id="gray">—</b></div>
+    <div id="bits"></div>
+    <small>深色表示检测到黑线，通道从 0 到 7 排列</small>
+    <div id="grayInfo"><span class="tag" id="trackState">等待数据</span><small id="detected">黑线通道 — / 8</small></div>
+  </section>
+</div>
+<div class="grid lower">
+  <section>
+    <div class="flex spread"><h2 id="frameTitle">最近一帧</h2><small id="age">尚未接收</small></div>
+    <div class="stats">
+      <div class="stat"><small>实时帧率</small><b id="rate">0 Hz</b></div>
+      <div class="stat"><small>有效帧</small><b id="count">0</b></div>
+      <div class="stat"><small>格式或校验错误</small><b id="bad">0</b></div>
+      <div class="stat"><small>当前帧号</small><b id="sequence">—</b></div>
+    </div>
+    <code id="raw">—</code>
+  </section>
+  <section>
+    <div class="flex spread"><h2>阶段日志</h2><small id="events">0 条记录</small></div>
+    <div class="entry entry-head"><span>上电时间</span><span>状态变化</span><span>上一段耗时</span></div>
+    <div id="history">
+      <div id="noHistory" class="muted">任务、阶段或圈数变化时自动记录</div>
+      <div id="entries"></div>
+    </div>
+  </section>
+</div>
+<footer><span>只读监视 · 最多缓存 18000 帧，关闭或清空前请先导出</span><span>阶段耗时按小车上电时间计算</span></footer>
 </main>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const put = (id, value) => { $(id).textContent = value; };
-const samples = [];
-let port, reader, closing = false, last = 0, received = 0, errors = 0, pending = '';
-for (let i=0; i<8; i++) {
-  const bit = document.createElement('b');
-  bit.textContent = i;
-  $('bits').append(bit);
+const put = (id, value) => {
+  const el=$(id);
+  if(el.textContent!==String(value)) el.textContent=value;
+};
+const now = () => performance.now();
+const CAPACITY = 18000, WINDOW = 100, TIMEOUT = 1000;
+const samples = [], arrivals = [], events = [];
+let received = 0, errors = 0, pending = '', lastValid = null, openedAt = 0;
+let session = null, connected = false, problem = '', pausedFrames = null, cursor = null;
+let phaseStart = null, lastPhase = null, eventCount = 0, autoRange = true;
+const seconds = ms => (ms / 1000).toFixed(1) + ' s';
+const view = () => pausedFrames ?? samples.slice(-WINDOW);
+const current = () => cursor === null ? view().at(-1) : pausedFrames[cursor];
+const modes = {STOP:'已停 / 待机', WAIT:'发车倒计时', RUN:'行驶中'};
+
+for (let i=0; i<8; ++i) {
+  const cell = document.createElement('span');
+  cell.textContent = i;
+  $('bits').append(cell);
 }
-function status(text, hint, warn = false) {
-  put('link',text);
-  put('hint',hint);
-  $('link').classList.toggle('warn',warn);
-  $('data').classList.toggle('stale',warn || !port);
+
+// 老固件没有位移与占空比，保留空值，避免把未上报的数据误读成零。
+const pattern = /^CAR n=(\d{1,5}) ms=(\d{1,10}) T=(-?\d{1,5}) S=(-?\d{1,5}) lap=(-?\d{1,5}) (STOP|WAIT|RUN) L=(-?\d{1,8}) R=(-?\d{1,8}) yaw=(-?\d{1,8}) gray=([A-F0-9]{2}) imu=(\d{1,3})(?: XL=(-?\d{1,8}) XR=(-?\d{1,8}) PL=(\d{1,4}) PR=(\d{1,4}))?\*([A-F0-9]{2})$/;
+function parseFrame(line){
+  const m=pattern.exec(line);
+  if(!m) return null;
+  const [,n,ms,task,stage,lap,mode,L,R,yaw,gray,imu,xl,xr,pl,pr,hex]=m;
+  let sum=0;
+  for(let i=0; i<line.length-3; ++i) sum^=line.charCodeAt(i);
+  if(sum!==parseInt(hex,16) || +n>65535 || +ms>4294967295 || +imu>255 || +pl>1000 || +pr>1000) return null;
+  const tenth = v => v === undefined ? null : Number(v)/10;
+  return {raw:line, pc:new Date().toISOString(), n:+n, ms:+ms, task:+task, stage:+stage,
+    lap:+lap, mode, L:+L, R:+R, yaw:+yaw, gray, imu:+imu, xl:tenth(xl), xr:tenth(xr),
+    pl:tenth(pl), pr:tenth(pr), change:'', duration:null};
 }
-function plot(){
-  const canvas=$('plot'), w=canvas.clientWidth, h=canvas.clientHeight;
-  const scale=window.devicePixelRatio || 1;
-  canvas.width=w*scale; canvas.height=h*scale;
-  const ctx=canvas.getContext('2d');
-  ctx.scale(scale,scale);
-  const frames=samples.slice(-100);
-  const max=Math.max(60,...frames.map(d=>Math.ceil(Math.max(Math.abs(d.L),Math.abs(d.R))/20)*20));
-  const y=v=>h/2-v*(h/2-13)/max;
-  ctx.fillStyle='#627780'; ctx.font='12px Consolas, monospace';
-  for(const v of [max,max/2,0,-max/2,-max]){
-    ctx.fillText(v,1,y(v)+4);
-    ctx.strokeStyle=v?'#e6edef':'#b5c6cc';
-    ctx.beginPath(); ctx.moveTo(40,y(v)); ctx.lineTo(w,y(v)); ctx.stroke();
-  }
-  for(const [key,color] of [['L','#007969'],['R','#d96126']]){
-    ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2;
-    frames.forEach((f,i)=>ctx.lineTo(40+(w-44)*(100-frames.length+i)/99,y(f[key])));
-    ctx.stroke();
-    if(frames.length){
-      ctx.fillStyle=color; ctx.beginPath(); ctx.arc(w-4,y(frames.at(-1)[key]),3,0,2*Math.PI); ctx.fill();
+
+// 用下位机的毫秒计数标记阶段边界。分批到达的串口数据仍按原采样时刻计算。
+function trackPhase(f){
+  const prev=lastPhase;
+  const reset=prev && f.ms<prev.ms && prev.ms-f.ms<0x80000000;
+  const changes=[];
+  if(!prev || reset){
+    phaseStart=f.ms;
+    if(reset) changes.push('小车计时重置');
+  } else {
+    for(const [field,label] of [['task','任务'],['stage','阶段'],['lap','圈数']]){
+      if(prev[field]!==f[field]) changes.push(label+' '+prev[field]+' → '+f[field]);
+    }
+    if(changes.length){
+      f.duration=(f.ms-phaseStart)>>>0;
+      phaseStart=f.ms;
     }
   }
+  lastPhase=f;
+  if(!changes.length) return;
+  f.change=changes.join(' · ');
+  events.unshift(f);
+  if(events.length>200) events.pop();
+  ++eventCount;
 }
-function render(f){
-  put('mode',f ? {STOP:'已停 / 待机',WAIT:'发车倒计时',RUN:'行驶中'}[f.mode] : '等待数据');
-  put('task',f ? '任务 '+f.task+'　阶段 '+f.stage+'　圈数 '+f.lap : '任务 —　阶段 —　圈数 —');
-  put('imu', f ? ['IMU 正常','未检测到 IMU','IMU 配置异常'][f.imu] || 'IMU 异常' : 'IMU —');
-  put('left',f?.L ?? '—'); put('right',f?.R ?? '—');
-  put('yaw',f && !f.imu ? f.yaw : '—');
-  put('gray',f ? '0x'+f.gray : '—'); put('time', f ? (f.ms/1000).toFixed(1) : '—');
-  Array.from($('bits').children).forEach((b,i)=>b.classList.toggle('black',!!f && !(parseInt(f.gray,16)&(1<<i))));
-  put('count',received); put('bad',errors); plot();
+
+function showEvents(){
+  put('events',eventCount+' 条记录');
+  $('noHistory').hidden=events.length>0;
+  const entries=$('entries');
+  entries.replaceChildren();
+  for(const f of events){
+    const row=document.createElement('div');
+    row.className='entry';
+    const time=document.createElement('time'), description=document.createElement('span'), elapsed=document.createElement('b');
+    time.textContent=seconds(f.ms);
+    description.textContent=f.change;
+    elapsed.textContent=f.duration===null ? '—' : seconds(f.duration);
+    elapsed.title='上一阶段的观测耗时';
+    row.append(time,description,elapsed);
+    entries.append(row);
+  }
 }
+
+function renderFrame(f){
+  put('mode',f ? modes[f.mode] : '等待数据');
+  for(const key of ['task','stage','lap']) put(key,f?.[key] ?? '—');
+  put('time',f ? seconds(f.ms) : '—');
+  put('yaw',f && !f.imu ? f.yaw+'°' : '—');
+  put('imu',f ? ['IMU 正常','未检测到 IMU','IMU 配置异常'][f.imu] || 'IMU 异常 '+f.imu : 'IMU —');
+  $('imu').className='tag '+(!f ? '' : f.imu ? 'danger' : 'ok');
+  for(const [side,speed,distance,duty] of [['left',f?.L,f?.xl,f?.pl],['right',f?.R,f?.xr,f?.pr]]){
+    put(side,speed ?? '—');
+    put(side+'X',distance?.toFixed(1) ?? '—');
+    put(side+'PWM',duty?.toFixed(1) ?? '—');
+    $(side+'Bar').style.width=(duty ?? 0)+'%';
+  }
+  const mask = f ? parseInt(f.gray,16) : null;
+  put('gray',f ? '0x'+f.gray : '—');
+  let dark=0;
+  Array.from($('bits').children).forEach((cell,i)=>{
+    const black=f && !(mask & (1<<i));
+    if(black) ++dark;
+    cell.className=!f ? '' : black ? 'black' : 'white';
+    cell.title='通道 '+i+(!f ? ' 暂无数据' : black ? ' 黑' : ' 白');
+  });
+  $('grayCard').classList.toggle('lost',mask===255);
+  put('trackState',!f ? '等待数据' : mask===255 ? '丢线（全白）' : mask===0 ? '过线（全黑）' : '检测到黑线');
+  $('trackState').className='tag '+(!f ? '' : mask===255 ? 'danger' : mask===0 ? 'warn' : 'ok');
+  put('detected','黑线通道 '+(f ? dark : '—')+' / 8');
+  put('raw',f?.raw ?? '—');
+  put('sequence',f?.n ?? '—');
+  put('frameTitle',cursor!==null ? '历史帧' : pausedFrames ? '暂停帧' : '最近一帧');
+}
+
+function refreshLink(){
+  const t=now();
+  while(arrivals.length && t-arrivals[0]>=1000) arrivals.shift();
+  put('rate',(connected ? arrivals.length : 0)+' Hz');
+  const age=lastValid===null ? null : Math.max(0,t-lastValid);
+  put('age',age===null ? '尚未接收' : '上次接收 '+(age/1000).toFixed(1)+' s 前');
+  const silence=t-(lastValid ?? openedAt);
+  const timeout=connected && silence>=TIMEOUT;
+  const message=problem || (timeout ? (lastValid===null ?
+    '等待首帧（已等待 '+(silence/1000).toFixed(1)+'s），请检查波特率和模块接线。' :
+    '信号中断（距上一帧 '+(silence/1000).toFixed(1)+'s）') : '');
+  $('alert').hidden=!message;
+  $('alert').classList.toggle('error',!!problem);
+  $('alert').querySelector('span').textContent=message;
+  $('link').className='flex '+(problem?'error':connected?'live':'');
+  put('link',problem?'连接异常':connected?'已连接':session?'连接中':'未连接');
+  if(pausedFrames) put('hint',connected ? '画面已暂停，后台继续接收和缓存。可在曲线上移动指针或用左右键查看历史帧。' : '已暂停回看。可在曲线上移动指针或用左右键查看历史帧。');
+  else if(!connected) put('hint',samples.length ? '保留最后一次接收的数据。可导出 CSV 或清空记录。' : '选择电脑端 LoRa 接收器对应的 COM 口。串口参数 '+$('baud').value+' bps，8N1。');
+  else if(lastValid===null) put('hint','串口已打开，等待有效状态帧。当前波特率 '+$('baud').value+' bps，8N1。');
+  else if(samples.at(-1)?.xl===null) put('hint','已接收旧版数据帧。更新小车固件后可显示位移和 PWM。');
+  else put('hint','当前波特率 '+$('baud').value+' bps · 8N1　分段位移随小车任务清零。');
+}
+
+function updateControls(){
+  $('pause').disabled=!samples.length;
+  $('clear').disabled=!received && !errors;
+  $('save').disabled=!samples.length;
+  $('save').querySelector('span').textContent='导出 CSV ('+samples.length+')';
+  put('count',received);
+  put('bad',errors);
+  $('bad').classList.toggle('nonzero',errors>0);
+  refreshLink();
+}
+
 function ingest(chunk){
   const lines=(pending+chunk).split('\n');
   pending=lines.pop().slice(-256);
-  for(let line of lines){
-    line=line.replace(/\r$/,'');
+  let appended=false;
+  const before=eventCount;
+  for(const part of lines){
+    const line=part.replace(/\r$/,'');
     if(!line) continue;
-    const m=/^CAR n=(\d+) ms=(\d+) T=(-?\d+) S=(-?\d+) lap=(-?\d+) (STOP|WAIT|RUN) L=(-?\d+) R=(-?\d+) yaw=(-?\d+) gray=([A-F0-9]{2}) imu=(\d+)\*([A-F0-9]{2})$/.exec(line);
-    let check=0;
-    for(let i=0;i<line.length-3;i++) check^=line.charCodeAt(i);
-    if(!m || check!==parseInt(m[12],16)){put('bad',++errors);continue;}
-    const f={pc_time:new Date().toISOString(),n:+m[1],ms:+m[2],task:+m[3],stage:+m[4],
-      lap:+m[5],mode:m[6],L:+m[7],R:+m[8],yaw:+m[9],gray:m[10],imu:+m[11]};
-    samples.push(f); if(samples.length>18000) samples.shift();
-    last=Date.now(); received++;
-    $('save').disabled=false;
-    status('接收中','轮速单位为 cm/s，航向为多圈累计角度。');
-    put('raw',line); put('age','刚刚'); render(f);
+    const f=parseFrame(line);
+    if(!f){ ++errors; continue; }
+    lastValid=now();
+    arrivals.push(lastValid);
+    trackPhase(f);
+    samples.push(f);
+    ++received;
+    appended=true;
   }
+  if(samples.length>CAPACITY) samples.splice(0,samples.length-CAPACITY);
+  if(!pausedFrames && appended){
+    renderFrame(samples.at(-1));
+    if(before!==eventCount) showEvents();
+    plot();
+  }
+  updateControls();
 }
-setInterval(()=>{
-  if(!last) return;
-  const age=Date.now()-last;
-  put('age',(age/1000).toFixed(1)+' 秒前');
-  if(port && !closing && age>2000) status('数据超时','保留最后一帧。请检查小车供电、无线参数和串口连接。',true);
-},500);
+
+// 暂停使用最近 100 帧的独立快照，实时缓冲区滚动时也不会移动选中点。
+const canvas=$('plot');
+const bounds={left:48,right:12};
+function plot(){
+  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio || 1;
+  if(!w || !h) return;
+  canvas.width=Math.round(w*dpr);
+  canvas.height=Math.round(h*dpr);
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  const frames=view(), count=frames.length, tip=$('tooltip');
+  const peak=Math.max(0,...frames.map(f=>Math.max(Math.abs(f.L),Math.abs(f.R))));
+  const step=peak>100?25:peak>25?10:5;
+  const max=autoRange && count ? Math.max(5,Math.ceil(peak*1.1/step)*step) : 60;
+  const {left,right}=bounds, top=11,bottom=h-27, width=w-left-right;
+  const x=i=>left+width*i/Math.max(1,count-1);
+  const y=v=>top+(bottom-top)*(1-v/max)/2;
+  $('emptyPlot').hidden=!!count;
+  tip.hidden=true;
+  ctx.font='12px Consolas, monospace';
+  ctx.textAlign='right'; ctx.fillStyle='#617985';
+  for(const v of [max,max/2,0,-max/2,-max]){
+    ctx.fillText(v,left-9,y(v)+4);
+    ctx.strokeStyle=v?'#e2ebee':'#afc5ce';
+    ctx.setLineDash(v?[4,4]:[]);
+    ctx.beginPath();ctx.moveTo(left,y(v));ctx.lineTo(w-right,y(v));ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  put('range',(count ? count+' 帧' : '最近 100 帧')+' · cm/s'+(peak>max?' · 波形超出量程':''));
+  if(!count) return;
+  const ticks=Math.min(count,Math.max(2,Math.floor(width/90)));
+  for(let i=0;i<ticks;i++){
+    const k=Math.round(i*(count-1)/Math.max(1,ticks-1));
+    ctx.textAlign=i===0?'left':i===ticks-1?'right':'center';
+    ctx.fillText(seconds(frames[k].ms),x(k),h-4);
+  }
+  const selected=cursor ?? count-1;
+  ctx.save();
+  ctx.beginPath();ctx.rect(left-5,top-3,width+10,bottom-top+6);ctx.clip();
+  for(const [key,color] of [['L','#007d71'],['R','#d55b16']]){
+    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.lineJoin='round';
+    frames.forEach((f,i)=>{
+      if(!i || ((f.ms-frames[i-1].ms)>>>0)>TIMEOUT) ctx.moveTo(x(i),y(f[key]));
+      else ctx.lineTo(x(i),y(f[key]));
+    });
+    ctx.stroke();
+  }
+  if(cursor!==null){
+    ctx.beginPath();ctx.moveTo(x(cursor),top);ctx.lineTo(x(cursor),bottom);
+    ctx.lineWidth=1;ctx.strokeStyle='#657e91';ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
+    const f=frames[cursor];
+    tip.textContent='帧 '+f.n+'  ·  '+seconds(f.ms)+'\n左轮 '+f.L+' cm/s\n右轮 '+f.R+' cm/s';
+    tip.hidden=false;
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth, x(cursor)>w/2 ? x(cursor)-tip.offsetWidth-12 : x(cursor)+12))+'px';
+  }
+  for(const [key,color] of [['L','#007d71'],['R','#d55b16']]){
+    ctx.fillStyle=color;ctx.beginPath();
+    ctx.arc(x(selected),y(Math.max(-max,Math.min(max,frames[selected][key]))),3.8,0,Math.PI*2);
+    ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle='white';ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function selectFrame(index){
+  if(!pausedFrames || cursor===index) return;
+  cursor=index;
+  renderFrame(current());
+  plot();
+}
+function point(e){
+  if(!pausedFrames) return;
+  const rect=canvas.getBoundingClientRect();
+  const fraction=(e.clientX-rect.left-bounds.left)/(rect.width-bounds.left-bounds.right);
+  selectFrame(Math.round(Math.min(1,Math.max(0,fraction))*(pausedFrames.length-1)));
+}
+canvas.onpointermove=canvas.onpointerdown=point;
+canvas.onpointerleave=e=>{if(e.pointerType!=='touch') selectFrame(null);};
+canvas.onkeydown=e=>{
+  if(!pausedFrames) return;
+  if(e.key==='Escape'){ selectFrame(null); return; }
+  if(!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  const last=pausedFrames.length-1;
+  selectFrame(Math.max(0,Math.min(last,(cursor ?? last)+(e.key==='ArrowLeft'?-1:1))));
+};
+for(const id of ['auto','fixed']){
+  $(id).onclick=()=>{
+    autoRange=id==='auto';
+    $('auto').setAttribute('aria-pressed',String(autoRange));
+    $('fixed').setAttribute('aria-pressed',String(!autoRange));
+    plot();
+  };
+}
+function setPaused(value){
+  pausedFrames=value ? samples.slice(-WINDOW) : null;
+  cursor=null;
+  $('paused').hidden=!value;
+  $('pause').setAttribute('aria-pressed',String(value));
+  $('pause').querySelector('use').setAttribute('href',value?'#playIcon':'#pauseIcon');
+  $('pause').querySelector('span').textContent=value?'继续':'暂停';
+  canvas.classList.toggle('frozen',value);
+  put('plotHelp',value?'移动指针或按 ← → 回看':'暂停后可悬停查看历史帧');
+  renderFrame(current());
+  showEvents();plot();updateControls();
+}
+$('pause').onclick=()=>setPaused(!pausedFrames);
+$('clear').onclick=()=>{
+  samples.length=arrivals.length=events.length=0;
+  received=errors=eventCount=0;
+  pending='';lastValid=phaseStart=lastPhase=null;
+  openedAt=now();
+  setPaused(false);
+};
+
 $('save').onclick=()=>{
   if(!samples.length) return;
-  const csv=['pc_time_utc,seq,uptime_ms,task,stage,lap,mode,left_cm_s,right_cm_s,yaw_deg,gray_hex,imu_status',
-             ...samples.map(f=>Object.values(f).join(','))].join('\r\n');
+  const rows=['pc_time_utc,seq,uptime_ms,task,stage,lap,mode,left_cm_s,right_cm_s,yaw_deg,gray_hex,imu_status,left_cm,right_cm,left_pwm_pct,right_pwm_pct,transition,previous_phase_s'];
+  for(const f of samples){
+    rows.push([f.pc,f.n,f.ms,f.task,f.stage,f.lap,f.mode,f.L,f.R,f.yaw,f.gray,f.imu,f.xl,f.xr,f.pl,f.pr,
+      f.change,f.duration===null?'':(f.duration/1000).toFixed(3)].join(','));
+  }
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download='car-'+Date.now()+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  a.href=URL.createObjectURL(new Blob(['\uFEFF',rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='car-'+Date.now()+'.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+};
+
+// 同一个接收器切换波特率时，先取消读操作并释放串口，再以新设置重开。
+function setPortState(open,busy=false){
+  connected=open;
+  $('connect').disabled=busy || !navigator.serial;
+  $('baud').disabled=busy;
+  $('connect').classList.toggle('open',open);
+  $('connect').querySelector('span').textContent=open?'断开连接':busy?'连接中…':'连接串口';
+  refreshLink();
+}
+function interrupt(action){
+  if(!session?.reader || session.action) return;
+  session.action=action;
+  $('connect').disabled=$('baud').disabled=true;
+  session.reader.cancel().catch(()=>{});
+}
+$('baud').onchange=()=>{
+  if(connected) interrupt('reopen');
+  else refreshLink();
 };
 $('connect').onclick=async()=>{
-  const button=$('connect');
-  button.disabled=true;
-  if(port){
-    closing=true;
-    await reader?.cancel().catch(()=>{});
-    return;
-  }
-  let msg='可重新选择接收器串口。', failed=false;
+  if(session){interrupt('stop');return;}
+  const s={port:null,reader:null,action:''};
+  session=s;
+  problem='';
+  setPortState(false,true);
   try{
-    const selected=await navigator.serial.requestPort();
-    await selected.open({baudRate:115200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
-    port=selected;
-    samples.length=0; received=errors=last=0; pending='';
-    put('raw','—'); put('age','尚未接收'); render(null);
-    $('save').disabled=true;
-    status('串口已打开','等待有效状态帧。若一直没有数据，请检查收发两端的透传参数。');
-    reader=port.readable.getReader();
-    button.textContent='断开连接'; button.disabled=false;
-    const decoder=new TextDecoder();
-    while(!closing){
-      const {value,done}=await reader.read();
-      if(done) break;
-      ingest(decoder.decode(value,{stream:true}));
-    }
+    s.port=await navigator.serial.requestPort();
+    do{
+      s.action='';
+      await s.port.open({baudRate:Number($('baud').value),dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+      try{
+        s.reader=s.port.readable.getReader();
+        const decoder=new TextDecoder();
+        pending=''; arrivals.length=0;
+        lastValid=null;openedAt=now();
+        setPortState(true);
+        while(!s.action){
+          const {value,done}=await s.reader.read();
+          if(done){
+            if(!s.action) throw new Error('串口数据流已关闭');
+            break;
+          }
+          if(value && !s.action) ingest(decoder.decode(value,{stream:true}));
+        }
+      }finally{
+        s.reader?.releaseLock();s.reader=null;
+        setPortState(false,true);
+        await s.port.close().catch(()=>{});
+      }
+    }while(s.action==='reopen');
   }catch(e){
-    failed=e.name!=='NotFoundError' && !closing;
-    if(failed) msg='串口连接失败或已断开。请关闭占用该串口的程序后重试。 '+e.message;
+    const cancelled=!s.port && ['NotFoundError','AbortError'].includes(e.name);
+    if(!cancelled && s.action!=='stop'){
+      problem='串口连接异常，请检查接收器是否插好，或关闭占用端口的程序。'+e.message;
+    }
   }finally{
-    reader?.releaseLock(); reader=null;
-    await port?.close().catch(()=>{});
-    port=null; closing=false;
-    button.textContent='连接串口'; button.disabled=false;
-    status('未连接',msg,failed);
+    session=null;
+    setPortState(false);
   }
 };
-window.addEventListener('resize',plot);
-plot();
-if(!navigator.serial){
-  $('connect').disabled=true;
-  status('串口不可用','请用电脑版 Chrome 或 Edge 打开本地 HTML 文件。',true);
+if(navigator.serial){
+  navigator.serial.addEventListener('disconnect',e=>{
+    if(session && (e.target===session.port || e.port===session.port) && session.action!=='stop'){
+      problem='接收器已拔出。重新插入后，请再次连接串口。';
+      interrupt('lost');
+    }
+  });
+}else{
+  problem='当前环境没有 Web Serial，请用电脑版 Chrome 或 Edge 打开本地文件。';
 }
+setInterval(refreshLink,150);
+window.addEventListener('resize',plot);
+setPortState(false);
+setPaused(false);
 </script>
+</body>
 </html>
