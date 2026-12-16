@@ -114,6 +114,7 @@ diansai24H/
 │   ├── Key.c/.h              三按键状态机（单击/双击/长按/连发）与任务/急停处理
 │   ├── LCD_ST7735.c/.h       ST7735 SPI LCD 驱动与增量调试界面
 │   ├── lcdfont.h             ASCII 及中文字库
+│   ├── lora.c/.h             ATK-MW1268D 串口透传、轮询接收和 AT 指令发送
 │   ├── motor.c/.h            L298N 方向与 PWM 输出驱动
 │   ├── EncoderExti.c/.h      左右轮编码器上升沿外部中断计数
 │   ├── Beep.c/.h / LED.c/.h  蜂鸣器与声光提示 LED 驱动
@@ -135,7 +136,7 @@ diansai24H/
 | `TIMER_0`（`TIMG0`） | 10 ms | **50 Hz**（2 分频，20 ms） | `duty_imu_50hz()`：读取 ICM42688 并更新 VQF 姿态 |
 | `TIMER_1`（`TIMA1`） | 20 ms | **50 Hz**（20 ms） | `duty_50hz()`：更新蜂鸣器、编码器测速、发车倒计时、执行任务 1～4 状态机及电机 PID |
 | `TIMER_2`（`TIMA0`） | 50 ms | **20 Hz**（50 ms） | `Vofa_SendJustFloat()`：向 VOFA+ 发送 6 通道速度环实时数据 |
-| 主循环读取毫秒计数 | 200 ms | **5 Hz** | `LoRaStatus_Task()` 采样状态，每轮只写入 UART1 当前能接收的字节 |
+| 主循环读取毫秒计数 | 200 ms | **5 Hz** | `LoRaStatus_Task()` 采样组帧，主循环每轮调用 `LoRa_Process()` 分批写入 UART1 |
 | `SysTick` | 1 ms | **1000 Hz**（1 ms） | 提供 `millis()` / `micros()` 时基，每 20 ms 扫描一次按键（`Key_Tick()`） |
 | 主循环空闲刷新 | — | **20 Hz**（50 ms） | 仅在 `Carstartflag == 0` 待机时刷新灰度传感器数据并逐行增量更新 LCD |
 
@@ -250,9 +251,23 @@ diansai24H/
 3. 用电脑版 Chrome 或 Edge 打开 [tools/lora_monitor.html](tools/lora_monitor.html)，点击“连接串口”，选择电脑端 USB 转 TTL 的 COM 口。也可用串口助手按 ASCII 文本查看，两者不能同时占用同一端口。
 4. 页面保留最近 18000 帧，按默认频率约一小时。断开后仍可导出 CSV。超过两秒没有有效帧会提示超时，手动灰度校准期间主循环会暂停上报。
 
+### 底层接口
+
+[modle/lora.h](modle/lora.h) 声明接口，[modle/lora.c](modle/lora.c) 负责硬件 UART1。在 `SYSCFG_DL_init()` 之后调用 `LoRa_Init(LORA_PORT_DATA)`。当前工程使用 MD0 接地的透传接线，上电不改写模块参数。
+
+| 接口 | 用法 |
+| --- | --- |
+| `LoRa_Send(data, len)` | 提交 1～240 字节。成功后驱动保存副本，调用方可复用原缓冲区。忙时返回 `false`，保留上一帧。 |
+| `LoRa_Process()` | 每轮主循环调用。UART 暂时写不下时，下轮从原位置继续。 |
+| `LoRa_TxBusy()` | 指示软件缓存及本地 UART 的发送状态。无线端是否已接收需要另行确认。 |
+| `LoRa_Read(data, size)` | 可选。模块 TXD 接 PA9 后，轮询读取当前已到达的字节。返回实际字节数，调用方负责及时读取、拼帧和超时判断。 |
+| `LoRa_SendAT(command)` | 仅供单独配置时使用。例如传入 `"AT+MODEL?"`，驱动自动补回车和换行。返回成功表示已提交，需继续调用 `LoRa_Process()` 并用 `LoRa_Read()` 检查应答。 |
+
+使用 AT 接口前需暂停状态上报、接好 PA9，并将 MD0 从接地改为高电平使模块进入配置模式，再调用 `LoRa_Init(LORA_PORT_AT)`。软件模式只限制可提交的数据类型，无法改变 MD0 的实际电平。恢复透传时让 MD0 回到低电平，待模块就绪后重新初始化为 `LORA_PORT_DATA`。
+
 ### 数据格式
 
-发送代码在 [apply/lora_status.c](apply/lora_status.c)。[modle/app_config.h](modle/app_config.h) 的 `LORA_STATUS_PERIOD_MS` 默认为 200，设为 0 并重新编译可关闭上报。低空中速率下应加大发送间隔。本例只做单向上报，不接收遥控命令。
+状态采集与组帧在 [apply/lora_status.c](apply/lora_status.c)。[modle/app_config.h](modle/app_config.h) 的 `LORA_STATUS_PERIOD_MS` 默认为 200，设为 0 并重新编译可关闭上报。低空中速率下应加大发送间隔。若上一帧仍在发送，跳过本次采样。本例只做单向上报，不接收遥控命令。
 
 每帧以 CRLF 结束。下例是模拟输入生成的有效帧。
 

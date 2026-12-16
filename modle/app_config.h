@@ -5,8 +5,7 @@
 #define PI 3.14159265358979323846f
 #endif
 
-/* ATK-MW1268D 透传，硬件 UART1 (PA8 TX)。设为 0 可关闭状态上报。 */
-#define LORA_STATUS_PERIOD_MS   200U
+#define LORA_STATUS_PERIOD_MS   200U    /* UART1 透传上报间隔，单位毫秒，设为 0 关闭上报。 */
 
 /* 电机速度环 PID 参数 */
 #define BrushMotor_PID_mode     PID_POSITION

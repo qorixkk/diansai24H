@@ -1,5 +1,6 @@
 #include "headfile.h"
-#include "lora_status.h"
+#include "lora.h"          /* UART1 透传驱动，负责分批写入串口。 */
+#include "lora_status.h"   /* 小车状态采集和组帧接口。 */
 
 Car_t car;
 extern volatile uint8 imuflag;
@@ -53,6 +54,7 @@ int main(void)
     SYSCFG_DL_init();
     DL_GPIO_setPins(CS_PORT, CS_PIN_6_PIN);
     uart0_init();
+    LoRa_Init(LORA_PORT_DATA);  /* MD0 接地时使用透传，串口配置已由 SysConfig 完成。 */
     MotorInit(&car.Motors);
     Vofa_Init(car.Motors);
     GraySensorInit(&car.GraySensor_t);
@@ -92,7 +94,8 @@ int main(void)
 
         Key_Task_Handle();
         Vofa_Task();
-        LoRaStatus_Task(&car, imu_status);
+        LoRaStatus_Task(&car, imu_status);  /* 按上报周期采样并提交一帧小车状态。 */
+        LoRa_Process();                     /* 每一轮都发送待发字节，不能只在采样时调用。 */
 
         if ((car.task->Carstartflag == 0) && ((millis() - lcd_last_ms) >= 50U)) {
             lcd_last_ms = millis();

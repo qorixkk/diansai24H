@@ -464,6 +464,16 @@
               <FileType>5</FileType>
               <FilePath>..\modle\uart.h</FilePath>
             </File>
+              <File>
+                <FileName>lora.c</FileName>
+                <FileType>1</FileType>
+                <FilePath>..\modle\lora.c</FilePath>
+              </File>
+              <File>
+                <FileName>lora.h</FileName>
+                <FileType>5</FileType>
+                <FilePath>..\modle\lora.h</FilePath>
+              </File>
             <File>
               <FileName>Delay.c</FileName>
               <FileType>1</FileType>
