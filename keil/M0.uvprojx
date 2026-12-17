@@ -464,6 +464,16 @@
               <FileType>5</FileType>
               <FilePath>..\modle\uart.h</FilePath>
             </File>
+            <File>
+              <FileName>send.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\modle\send.c</FilePath>
+            </File>
+            <File>
+              <FileName>send.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\modle\send.h</FilePath>
+            </File>
               <File>
                 <FileName>lora.c</FileName>
                 <FileType>1</FileType>
@@ -643,6 +653,16 @@
               <FileName>vofa.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\apply\vofa.h</FilePath>
+            </File>
+            <File>
+              <FileName>BoardComm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\apply\BoardComm.c</FilePath>
+            </File>
+            <File>
+              <FileName>BoardComm.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\apply\BoardComm.h</FilePath>
             </File>
               <File>
                 <FileName>lora_status.c</FileName>

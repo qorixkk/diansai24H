@@ -8,6 +8,7 @@
 #include "Beep.h"
 #include "motor.h"
 #include "uart.h"
+#include "send.h"                 /* UART2 向副控板非阻塞发送数据。 */
 #include "Delay.h"
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,6 +1,7 @@
 #include "headfile.h"
 #include "lora.h"          /* UART1 透传驱动，负责分批写入串口。 */
 #include "lora_status.h"   /* 小车状态采集和组帧接口。 */
+#include "BoardComm.h"     /* UART2 向副板上报运动数据的协议接口。 */
 
 Car_t car;
 extern volatile uint8 imuflag;
@@ -53,6 +54,7 @@ int main(void)
     SYSCFG_DL_init();
     DL_GPIO_setPins(CS_PORT, CS_PIN_6_PIN);
     uart0_init();
+    UART2_TxInit();             /* 硬件 UART2 使用 PA21 发送，独立于 UART3 的接收队列。 */
     LoRa_Init(LORA_PORT_DATA);  /* MD0 接地时使用透传，串口配置已由 SysConfig 完成。 */
     MotorInit(&car.Motors);
     Vofa_Init(car.Motors);      /* 启用 UART0 接收滑钮调参指令。 */
@@ -84,6 +86,7 @@ int main(void)
         if (controlflag) {
             controlflag = 0;
             duty_50hz();
+            BoardComm_Task(&car);          /* 读取本周期的速度和位移，整帧入队后交给发送中断。 */
         }
 
         Key_Task_Handle();

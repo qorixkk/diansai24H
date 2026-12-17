@@ -26,7 +26,7 @@ typedef double fp64;                 /* 64 位浮点数 */
 #define MIN(a, b) (((a) > (b)) ? (b) : (a))      /* 取较小值 */
 
 #define SPEED_RECORD_NUM 5                       /* 电机速度历史记录长度 */
-#define RING_BUF_SIZE 1024                       /* 串口接收环形缓冲区大小 */
+#define RING_BUF_SIZE 1024                       /* 单个串口环形队列的容量，读写指针间预留一字节。 */
 #define FRAME_HEAD1 0xAA                         /* 串口数据帧帧头字节 1 */
 #define FRAME_HEAD2 0x55                         /* 串口数据帧帧头字节 2 */
 #define FRAME_TAIL1 0xBB                         /* 串口数据帧帧尾字节 1 */
@@ -130,7 +130,7 @@ typedef struct {
     volatile uint16_t period_int;                /* 取整后的采样周期，单位 ms */
 } systime;
 
-/* 串口接收环形队列 (单生产者 ISR / 单消费者主循环无锁结构) */
+/* 串口环形队列，UART3 接收和 UART2 发送各自使用独立的单写单读实例。 */
 typedef struct {
     uint8_t buffer[RING_BUF_SIZE];               /* 队列数据缓存区 */
     volatile uint16_t head;                      /* 出队读取下标 */
