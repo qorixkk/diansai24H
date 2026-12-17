@@ -2,7 +2,6 @@
 
 volatile uint8 imuflag = 0;
 volatile uint8 controlflag = 0;
-volatile uint8 vofaflag = 0;
 
 void Time_Init(void)
 {
@@ -19,13 +18,6 @@ void Time_Init(void)
     NVIC_ClearPendingIRQ(TIMER_1_INST_INT_IRQN);
     NVIC_EnableIRQ(TIMER_1_INST_INT_IRQN);
     DL_TimerA_startCounter(TIMER_1_INST);
-
-    /* TIMER_2 (TIMA0): 50ms -> 20Hz VOFA telemetry */
-    DL_TimerA_clearInterruptStatus(TIMER_2_INST, DL_TIMERA_INTERRUPT_ZERO_EVENT);
-    DL_TimerA_enableInterrupt(TIMER_2_INST, DL_TIMERA_INTERRUPT_ZERO_EVENT);
-    NVIC_ClearPendingIRQ(TIMER_2_INST_INT_IRQN);
-    NVIC_EnableIRQ(TIMER_2_INST_INT_IRQN);
-    DL_TimerA_startCounter(TIMER_2_INST);
 }
 
 /* 10ms 中断 2 分频 -> 20ms (50Hz) IMU */
@@ -52,18 +44,6 @@ void TIMER_1_INST_IRQHandler(void)
     switch (DL_TimerA_getPendingInterrupt(TIMER_1_INST)) {
         case DL_TIMERA_IIDX_ZERO:
             controlflag = 1;
-            break;
-        default:
-            break;
-    }
-}
-
-/* 50ms -> 20Hz VOFA telemetry */
-void TIMER_2_INST_IRQHandler(void)
-{
-    switch (DL_TimerA_getPendingInterrupt(TIMER_2_INST)) {
-        case DL_TIMERA_IIDX_ZERO:
-            vofaflag = 1;
             break;
         default:
             break;

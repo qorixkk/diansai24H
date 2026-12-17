@@ -39,12 +39,9 @@ typedef enum {                                      /* 软件用途必须与模�
     LORA_PORT_AT                                    /* MD0 为高电平时使用 AT 配置指令。 */
 } LoRaPortMode;                                     /* 这里区分串口用途，不修改模块的无线工作模式。 */
 
-//vofa定义
-#define VOFA_CHANNEL_COUNT  6
-#define VOFA_FRAME_TAIL_SIZE 4
-#define VOFA_CMD_FRAME_SIZE 11
+#define VOFA_CMD_FRAME_SIZE 11                   /* VOFA+ 速度环滑钮指令的固定字节数。 */
 
-//vofa数据枚举
+/* VOFA+ 调参目标 */
 typedef enum {
     VOFA_PID_LEFT  = 'L',//左轮速度环
     VOFA_PID_RIGHT = 'R',//右轮速度环
@@ -56,27 +53,17 @@ typedef enum {
     VOFA_PARAM_KI = 'I',//ki
     VOFA_PARAM_KD = 'D'//kd
 } VofaPidParam_t;
-//这一组表示如何处理收到的数值
-typedef enum {
-	VOFA_DIRECT   = '1',//不变
-    VOFA_INCREASE = '2',//增加
-    VOFA_DECREASE = '3'//减少
-} VofaOperation_t;
 
+typedef enum {                                   /* 滑钮数值的应用方式。 */
+    VOFA_DIRECT   = '1',                         /* 直接设定参数。 */
+    VOFA_INCREASE = '2',                         /* 在当前参数上增加。 */
+    VOFA_DECREASE = '3'                          /* 从当前参数中减去。 */
+} VofaOperation_t;                               /* 操作码使用 ASCII 字符。 */
 
-
-//JustFloat 发送数据结构
-typedef struct {
-    float data[VOFA_CHANNEL_COUNT];
-    uint8_t tail[VOFA_FRAME_TAIL_SIZE];
-} VofaJustFloatFrame_t;
-
-
-//VOFA 命令接收结构
-typedef struct {
-    uint8_t packet[VOFA_CMD_FRAME_SIZE];
-    volatile uint8_t completion_flag;
-} VofaCommand_t;
+typedef struct {                                 /* 一条完整的 VOFA+ 调参指令。 */
+    uint8_t packet[VOFA_CMD_FRAME_SIZE];         /* 保留参数类型、操作码和四字节浮点值。 */
+    volatile uint8_t completion_flag;            /* 中断写完置一，主循环取走后清零。 */
+} VofaCommand_t;                                 /* 接收队列中的单个槽位。 */
 
 /* 编码器数据结构*/
 typedef struct {
@@ -258,6 +245,7 @@ typedef struct
 	int8_t 	BuzzerFlag;
 	int16_t BuzzerCount;
 }Buzzer_t;
+
 
 
 //任务状态

@@ -1,6 +1,6 @@
 基于 **TI MSPM0G3507** 的小车嵌入式固件工程，面向 **2024 年全国大学生电子设计竞赛 H 题（自动行驶小车）**。
 
-项目集成了 **ICM42688** 惯性测量单元与 **VQF** 6 轴四元数姿态解算、8 路模拟多路复用灰度巡线与现场白/黑校准、外部中断编码器测速与里程计、双轮速度环 + 转向/航向串级 PID 控制、**ST7735** SPI LCD 调试屏、四任务状态机（支持 `StartYaw` 基准航向锚定与里程保护），以及 **VOFA+** 实时波形监控与在线 PID 调参功能。
+项目集成了 **ICM42688** 惯性测量单元与 **VQF** 6 轴四元数姿态解算、8 路模拟多路复用灰度巡线与现场白/黑校准、外部中断编码器测速与里程计、双轮速度环 + 转向/航向串级 PID 控制、**ST7735** SPI LCD 调试屏、四任务状态机（支持 `StartYaw` 基准航向锚定与里程保护），以及 **VOFA+** 速度环滑钮调参与 **LoRa** 状态监视。
 
 ---
 
@@ -20,7 +20,7 @@
   - **里程保护**：离点盲区（`TASK_BLIND_DIST_CM = 15 cm`）抑制刚离点误检，单段最大里程上限（`TASK_MAX_LEG_DIST_CM = 250 cm`）防止丢线撞墙。
 - **人机交互与在线调试（`modle/LCD_ST7735.c`、`apply/vofa.c`）**
   - ST7735 LCD 在待机状态下以 20 Hz 逐行增量刷新灰度掩码、偏航角、任务状态、轮速与 PWM 输出。
-  - 通过串口以 20 Hz 向 VOFA+ 发送 6 通道 `JustFloat` 实时波形，并支持 11 字节协议在线修改左右轮速度环 PID 参数。
+  - 通过 UART0 接收 VOFA+ 滑钮发出的 11 字节指令，在线修改左右轮速度环 PID 参数。
   - 通过 UART1 和 ATK-MW1268D 以 5 Hz 向电脑发送小车状态，可用[本地监视器](tools/lora_monitor.html)查看轮速曲线并导出 CSV。
 
 ---
@@ -92,7 +92,7 @@ openocd -f openocd.cfg -c "program build/M0.elf verify reset exit"
 
 ```text
 diansai24H/
-├── main.c                  主函数与前后台调度循环（50Hz IMU、50Hz 控制、20Hz VOFA、待机 20Hz LCD）
+├── main.c                  主函数与前后台调度循环（50Hz IMU、50Hz 控制、5Hz LoRa、待机 20Hz LCD）
 ├── M0.syscfg               SysConfig 外设与引脚配置文件
 ├── ti_msp_dl_config.c/.h   SysConfig 自动生成的底层初始化代码（请勿手动修改）
 ├── Algorithm/              核心算法层
@@ -106,7 +106,7 @@ diansai24H/
 │   ├── MotorControl.c/.h     双轮速度环、灰度巡线外环、航向保持外环控制
 │   ├── Time.c/.h             硬件定时器中断调度标志管理
 │   ├── lora_status.c/.h      UART1 单向发送小车状态给 ATK-MW1268D
-│   └── vofa.c/.h             VOFA+ JustFloat 波形发送、FireWater 辅助输出与在线调参解析
+│   └── vofa.c/.h             VOFA+ 滑钮指令接收与速度环 PID 调参
 ├── modle/                  底层硬件驱动与公共配置
 │   ├── app_config.h          [核心配置文件] PID 参数、任务速度、轮径/轮距、里程保护参数
 │   ├── databyte.h            全局结构体与协议枚举定义
@@ -135,7 +135,7 @@ diansai24H/
 | :--- | :--- | :--- | :--- |
 | `TIMER_0`（`TIMG0`） | 10 ms | **50 Hz**（2 分频，20 ms） | `duty_imu_50hz()`：读取 ICM42688 并更新 VQF 姿态 |
 | `TIMER_1`（`TIMA1`） | 20 ms | **50 Hz**（20 ms） | `duty_50hz()`：更新蜂鸣器、编码器测速、发车倒计时、执行任务 1～4 状态机及电机 PID |
-| `TIMER_2`（`TIMA0`） | 50 ms | **20 Hz**（50 ms） | `Vofa_SendJustFloat()`：向 VOFA+ 发送 6 通道速度环实时数据 |
+| `UART_2`（`UART0`）接收中断 | 按字节触发 | 按需 | 中断收齐滑钮指令后入队，主循环调用 `Vofa_Task()` 更新速度环参数 |
 | 主循环读取毫秒计数 | 200 ms | **5 Hz** | `LoRaStatus_Task()` 采样组帧，主循环每轮调用 `LoRa_Process()` 分批写入 UART1 |
 | `SysTick` | 1 ms | **1000 Hz**（1 ms） | 提供 `millis()` / `micros()` 时基，每 20 ms 扫描一次按键（`Key_Tick()`） |
 | 主循环空闲刷新 | — | **20 Hz**（50 ms） | 仅在 `Carstartflag == 0` 待机时刷新灰度传感器数据并逐行增量更新 LCD |
@@ -157,7 +157,7 @@ diansai24H/
 | **ST7735 LCD** | `SPI1`（`SPI_1`） | SCLK：`PB9`，MOSI：`PB8`，CS：`PB14`，RES：`PB10`，DC：`PB11`，BL：`PB26` |
 | **三按键（低电平有效）** | GPIO（`Key`） | K1：`PB18`，K2：`PB20`，K3：`PB22` |
 | **LED 与蜂鸣器** | GPIO / `TIMG6`（`PWM_Buzzer`） | LED：`PB16`，蜂鸣器：`PA29` |
-| **VOFA+ 调试串口** | `UART0`（`UART_2`，115200） | TX：`PA10`，RX：`PA11` |
+| **VOFA+ 滑钮调参** | `UART0`（`UART_2`，115200） | RX 接 `PA11`，TX 引脚 `PA10` 无需接线 |
 | **通用协议串口** | `UART3`（`UART_0`，115200） | TX：`PA14`，RX：`PA13` |
 | **LoRa 状态上报** | `UART1`（`UART_3`，115200） | TX `PA8`，RX `PA9` 配置保留，单向上报只接 TX |
 | **预留串口** | `UART2`（`UART_1`，115200） | TX `PA21`，RX `PA22` |
@@ -188,24 +188,21 @@ diansai24H/
 - **航向保持外环 PID**：`YawHold_PID_KP / KI / KD`（输入为偏航角误差，单位 **rad**）。
 - **各任务速度与保护阈值**：`TASK1_SPEED`、`TASK2_STRAIGHT_SPEED`、`TASK2_TRACE_SPEED`、`TASK34_STRAIGHT_SPEED`、`TASK34_TRACE_SPEED`、`TASK_BLIND_DIST_CM`、`TASK_MAX_LEG_DIST_CM`。
 
-### VOFA+ 波形监控与在线调参
+### VOFA+ 滑钮调参
 
-使用 USB 转 TTL 模块连接 **`UART_2`（`PA10` TX / `PA11` RX）**，串口参数 **`115200 8N1`**：
+USB 转 TTL 的 TXD 接小车 PA11，双方共地，选择 **115200 8N1**。UART0 只接收速度环调参指令，不回传波形或应答。轮速、位移、PWM 和姿态请通过另一个串口连接 LoRa 接收器，在[小车状态监视器](tools/lora_monitor.html)查看。
 
-1. **实时波形（JustFloat 协议，20 Hz）**
-   在 VOFA+ 中选择 **JustFloat** 数据引擎，固件默认发送 **6 个浮点通道**：
-   - `ch0` ~ `ch2`：左轮目标速度（`Left->set`）、左轮反馈速度（`Left->fdb`）、左轮 PID 输出（`Left->out`）
-   - `ch3` ~ `ch5`：右轮目标速度（`Right->set`）、右轮反馈速度（`Right->fdb`）、右轮 PID 输出（`Right->out`）
-   > 注：`apply/vofa.c` 中还保留了 `Vofa_SendEulerFireWater()` 与 `Vofa_SendGrayFireWater()` 两个 FireWater 文本输出辅助函数，可在需要单独调试姿态或灰度原始 ADC 时按需调用。
+每个滑钮发送 11 字节二进制帧，字段之间不加空格，末尾不加换行。数值使用四字节小端 float。推荐把三个滑钮设成直接赋值，拖动时数值与参数值一致。
 
-2. **在线修改 PID 参数（11 字节二进制帧）**
-   ```text
-   @ <Target> <Param> <Op> = <4-byte float (小端序)> ! #
-   ```
-   - `Target`：`L`（仅左轮速度环）、`R`（仅右轮速度环）、`S`（同时修改左右轮速度环）
-   - `Param`：`P`（Kp）、`I`（Ki）、`D`（Kd）
-   - `Op`：`1`（直接设定）、`2`（增加）、`3`（减少）
-   - 合法数值范围为 `[0.0, 1000.0]`，帧超时时间为 `20 ms`，更新成功后自动调用 `PID_clear()` 清除历史积分。
+| 滑钮 | ASCII 前缀 | 数值 | ASCII 后缀 |
+| --- | --- | --- | --- |
+| 双轮 Kp | `@SP1=` | 4 字节 float | `!#` |
+| 双轮 Ki | `@SI1=` | 4 字节 float | `!#` |
+| 双轮 Kd | `@SD1=` | 4 字节 float | `!#` |
+
+将 `S` 换为 `L` 或 `R` 可单独调左轮或右轮。操作码 `1` 为直接赋值，`2` 为增加，`3` 为减少。例如将双轮 Kp 设为 10.0 的完整十六进制数据为 `40 53 50 31 3D 00 00 20 41 21 23`。
+
+数值范围为 0～1000，相邻字节间隔超过 20 ms 时丢弃半帧。中断最多缓存八条完整指令，队列已满时丢弃新帧。主循环每轮最多处理一条指令，更新成功后调用 `PID_clear()` 清除积分等历史状态。参数保存在 RAM 中，重启后恢复工程默认值。
 
 ---
 

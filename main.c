@@ -5,7 +5,6 @@
 Car_t car;
 extern volatile uint8 imuflag;
 extern volatile uint8 controlflag;
-extern volatile uint8 vofaflag;
 
 static uint32_t lcd_last_ms;
 static uint8_t imu_status = ICM42688_NO_SENSOR;
@@ -56,7 +55,7 @@ int main(void)
     uart0_init();
     LoRa_Init(LORA_PORT_DATA);  /* MD0 接地时使用透传，串口配置已由 SysConfig 完成。 */
     MotorInit(&car.Motors);
-    Vofa_Init(car.Motors);
+    Vofa_Init(car.Motors);      /* 启用 UART0 接收滑钮调参指令。 */
     GraySensorInit(&car.GraySensor_t);
     EncodersInit(car.Motors);
     BeepInit(&car.buzzer);
@@ -87,13 +86,8 @@ int main(void)
             duty_50hz();
         }
 
-        if (vofaflag) {
-            vofaflag = 0;
-            Vofa_SendJustFloat();
-        }
-
         Key_Task_Handle();
-        Vofa_Task();
+        Vofa_Task();                         /* 处理滑钮指令，更新速度环 PID。 */
         LoRaStatus_Task(&car, imu_status);  /* 按上报周期采样并提交一帧小车状态。 */
         LoRa_Process();                     /* 每一轮都发送待发字节，不能只在采样时调用。 */
 
