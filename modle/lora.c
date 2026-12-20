@@ -3,11 +3,37 @@
 #include <string.h>                            /* 用 memcpy 复制透传数据，保留中间的零字节。 */
 
 #define LORA_UART UART_3_INST                  /* 硬件 UART1，PA8 接模块 RXD，PA9 可接模块 TXD。 */
+#define LORA_RX_RING_SIZE 128U                 /* 反向调参接收环形缓冲容量（2 的幂）。 */
 
 static LoRaPortMode port_mode = LORA_PORT_OFF; /* 未完成初始化时禁止误发数据。 */
 static uint8_t tx_buffer[LORA_TX_CAPACITY];    /* 驱动持有一帧副本，调用者可立即复用原缓冲区。 */
 static uint16_t tx_length;                     /* 本帧的有效字节数，不含字符串结束符。 */
 static uint16_t tx_offset;                     /* 下一次应写入 UART 的字节下标。 */
+static uint8_t rx_ring[LORA_RX_RING_SIZE];     /* 中断缓存反向接收字节，避免 4 字节硬件 FIFO 溢出。 */
+static volatile uint8_t rx_head;               /* 中断写入位置。 */
+static volatile uint8_t rx_tail;               /* 主循环读取位置。 */
+
+static void lora_push_rx(uint8_t byte)         /* 将单个接收字节推入环形队列，满时丢弃新字节。 */
+{
+    uint8_t next = (uint8_t)((rx_head + 1U) & (LORA_RX_RING_SIZE - 1U));
+    if (next != rx_tail) {
+        rx_ring[rx_head] = byte;
+        rx_head = next;
+    }
+}
+
+void UART_3_INST_IRQHandler(void)              /* 接收 LoRa 模块发回的在线调参或应答字节。 */
+{
+    switch (DL_UART_Main_getPendingInterrupt(LORA_UART)) {
+        case DL_UART_MAIN_IIDX_RX:
+            while (!DL_UART_Main_isRXFIFOEmpty(LORA_UART)) {
+                lora_push_rx((uint8_t)DL_UART_Main_receiveData(LORA_UART));
+            }
+            break;
+        default:
+            break;
+    }
+}
 
 bool LoRa_TxBusy(void)                         /* 查询本地缓存和 UART 是否还有未发完的数据。 */
 {                                              /* 未初始化时不访问外设寄存器。 */
@@ -24,6 +50,17 @@ bool LoRa_Init(LoRaPortMode mode)              /* 在 SYSCFG_DL_init 之后指�
     if (!DL_UART_Main_isEnabled(LORA_UART) || LoRa_TxBusy()) { /* 未使能或仍在发送时不能切换。 */
         return false;                          /* 保留原有发送进度，禁止截断当前帧。 */
     }                                          /* 此时已没有待发送的旧数据。 */
+    if (port_mode == LORA_PORT_OFF) {          /* 首次启用时为 PA9 开启内部上拉并打开 RX 中断。 */
+        DL_GPIO_initPeripheralInputFunctionFeatures(
+            GPIO_UART_3_IOMUX_RX, GPIO_UART_3_IOMUX_RX_FUNC,
+            DL_GPIO_INVERSION_DISABLE, DL_GPIO_RESISTOR_PULL_UP,
+            DL_GPIO_HYSTERESIS_DISABLE, DL_GPIO_WAKEUP_DISABLE);
+        rx_head = rx_tail = 0U;
+        DL_UART_Main_clearInterruptStatus(LORA_UART, DL_UART_MAIN_INTERRUPT_RX);
+        DL_UART_Main_enableInterrupt(LORA_UART, DL_UART_MAIN_INTERRUPT_RX);
+        NVIC_ClearPendingIRQ(UART_3_INST_INT_IRQN);
+        NVIC_EnableIRQ(UART_3_INST_INT_IRQN);
+    }
     port_mode = mode;                          /* 仅记录软件模式，不驱动 MD0，也不写模块参数。 */
     return true;                               /* 串口已就绪，不代表无线链路已建立。 */
 }                                              /* 初始化过程不会自动发送任何指令。 */
@@ -82,6 +119,14 @@ uint16_t LoRa_Read(uint8_t *data, uint16_t size) /* 读取模块返回的原始�
 {                                              /* 调用者提供可写缓冲区及其容量。 */
     if (port_mode == LORA_PORT_OFF || data == NULL || size == 0U) { /* 检查驱动状态和缓冲区。 */
         return 0U;                             /* 无效请求不读取接收寄存器。 */
-    }                                          /* 只取出当前已经到达的字节。 */
-    return (uint16_t)DL_UART_Main_drainRXFIFO(LORA_UART, data, size); /* 不等满包，按实际数量返回。 */
+    }                                          /* 优先从中断环形队列取出已到达字节。 */
+    uint16_t count = 0U;
+    while (count < size && rx_tail != rx_head) {
+        data[count++] = rx_ring[rx_tail];
+        rx_tail = (uint8_t)((rx_tail + 1U) & (LORA_RX_RING_SIZE - 1U));
+    }
+    if (count < size && !DL_UART_Main_isRXFIFOEmpty(LORA_UART)) {
+        count += (uint16_t)DL_UART_Main_drainRXFIFO(LORA_UART, data + count, size - count);
+    }
+    return count;                              /* 不等满包，按实际数量返回。 */
 }                                              /* 上层按协议自行拼接分批到达的数据。 */

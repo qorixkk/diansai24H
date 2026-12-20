@@ -66,6 +66,12 @@ static Pid_t *Vofa_GetPid(uint8_t target)
         case VOFA_PID_RIGHT:
             return vofa_motors->Right;
 
+        case VOFA_PID_TURN:
+            return vofa_motors->PidSelfTurn;
+
+        case VOFA_PID_YAW:
+            return vofa_motors->PidYaw;
+
         default:
             return NULL;
     }

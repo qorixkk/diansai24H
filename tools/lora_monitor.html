@@ -3,250 +3,364 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小车状态监视器 · LoRa</title>
+<title>小车状态监视器 · LoRa (MSPM0G3507)</title>
 <style>
-:root{--ink:#132f3c;--sub:#536c7b;--edge:#dbe4e9;--teal:#007d71;--orange:#d55b16;--red:#b52a35;--amber:#925100;--gap:16px;--pad:21px;--mono:"Cascadia Mono",Consolas,monospace;--axis:#afc5ce;--grid:#e2ebee}
+:root{
+  --ink:#102a37;--sub:#56707f;--edge:#d8e3e8;--card:#ffffff;--bg:#eef3f6;
+  --teal:#007d71;--teal-soft:#e1f5f1;--orange:#d55b16;--orange-soft:#fff0e5;
+  --red:#c22938;--red-soft:#ffeaec;--amber:#9a5700;--amber-soft:#fff3d6;
+  --blue:#155e94;--blue-soft:#e6f2ff;--purple:#6b46c1;
+  --gap:12px;--pad:15px;--mono:"Cascadia Mono",Consolas,"JetBrains Mono",monospace;
+  --axis:#9eb7c2;--grid:#e3ecee;
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:#f1f5f7;color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{width:min(1320px,94%);margin:0 auto;padding:26px 0 22px}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:13.5px/1.45 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+main{
+  width:min(1420px,96%);margin:0 auto;padding:14px 0 10px;
+  display:flex;flex-direction:column;gap:var(--gap);
+}
+@media(min-width:1080px) and (min-height:760px){
+  body{overflow:hidden}
+  main{height:100vh}
+  #telemetry{flex:1;min-height:0}
+  #bottomGrid{height:178px;flex:none}
+}
 h1,h2,h3,p{margin:0}
-h1{font-size:clamp(23px,2vw,29px);font-weight:750;line-height:1.28;letter-spacing:.02em}
-h2{font-size:17px;line-height:1.4;font-weight:700}
-small,.muted,footer{font-size:13px;color:var(--sub)}
+h1{font-size:clamp(20px,1.65vw,24px);font-weight:760;line-height:1.2;letter-spacing:.01em}
+h2{font-size:15px;line-height:1.3;font-weight:700}
+small,.muted,footer{font-size:12px;color:var(--sub)}
 b{font-weight:650}
-.icon{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+.icon{width:16px;height:16px;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
 .flex,header,.actions,.status,.tag,.scale,button,.select,.legend{display:flex;align-items:center}
-.spread,header{justify-content:space-between;gap:12px}
-header{margin-bottom:22px;flex-wrap:wrap;row-gap:16px}
-.brand{gap:13px}
-.logo{width:48px;height:48px;border-radius:14px;background:#087c72;color:#fff;display:grid;place-items:center}
-.logo svg{width:30px;height:30px;stroke-width:1.6}
-.brand small{display:block;font:12px var(--mono);letter-spacing:.04em;margin-top:4px}
-.actions{flex-wrap:wrap;gap:9px}
-button,select{border:1px solid #cfdce2;background:white;color:var(--ink);line-height:1.2;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;height:40px;border-radius:9px;padding:0 14px;white-space:nowrap;transition:background .13s}
-button{gap:7px;justify-content:center}
-button:disabled,select:disabled{color:#8998a3;border-color:#dbe4e8;background:#f8fafb;cursor:default}
-button:enabled:hover,select:enabled:hover{background:#f5fbfa;border-color:#71b3aa}
-button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #209eae66;outline-offset:2px}
+.spread,header{justify-content:space-between;gap:10px}
+header{flex-wrap:wrap;row-gap:10px;padding:2px 2px 0}
+.brand{gap:11px}
+.logo{
+  width:40px;height:40px;border-radius:11px;
+  background:linear-gradient(135deg,#09897d,#00695f);color:#fff;
+  display:grid;place-items:center;box-shadow:0 3px 10px #007d7126;
+}
+.logo svg{width:23px;height:23px;stroke-width:1.75}
+.brand small{display:block;font:11.5px var(--mono);letter-spacing:.03em;margin-top:2px}
+.actions{flex-wrap:wrap;gap:7px}
+button,select,input{
+  border:1px solid #cbd9e0;background:white;color:var(--ink);
+  line-height:1.2;font-family:inherit;font-size:13px;font-weight:600;
+  height:35px;border-radius:8px;padding:0 11px;white-space:nowrap;
+  transition:background .13s,border-color .13s,box-shadow .13s;
+}
+button,select{cursor:pointer}
+button{gap:6px;justify-content:center}
+button:disabled,select:disabled,input:disabled{color:#8c9ba6;border-color:#dce5e9;background:#f7f9fa;cursor:not-allowed;opacity:.68}
+button:enabled:hover,select:enabled:hover{background:#f3faf9;border-color:#6db2a9}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #008c7e80;outline-offset:1px}
 #connect:enabled{background:var(--teal);color:white;border-color:var(--teal)}
 #connect:enabled:hover{background:#00665d}
-#connect.open:enabled{background:#fff;border-color:#bed4d1;color:var(--teal)}
-#pause[aria-pressed=true]{background:#e1f1ff;color:#155e94;border-color:#a6cbe8}
+#connect.open:enabled{background:#fff;border-color:#a8cbc6;color:var(--teal)}
+#pause[aria-pressed=true],#tuneBtn[aria-pressed=true]{background:var(--blue-soft);color:var(--blue);border-color:#9dc6e8}
+.kbd{
+  font:10.5px/1 var(--mono);padding:2px 5px;border-radius:4px;
+  background:#eef3f6;color:var(--sub);border:1px solid #d5e0e5;
+}
 .select{position:relative}
-select{appearance:none;padding:0 32px 0 13px;font-weight:500;font-variant-numeric:tabular-nums}
-.select svg{position:absolute;right:10px;pointer-events:none;width:15px}
-#link{gap:8px;color:#687986;font-weight:600;white-space:nowrap;padding-right:9px}
+select{appearance:none;padding:0 28px 0 11px;font-weight:550;font-variant-numeric:tabular-nums}
+.select svg{position:absolute;right:8px;pointer-events:none;width:14px}
+
+/* 四态无线链路胶囊：离线 / 等待首帧 / 通信正常 / 信号超时 / 错误 */
+#link{
+  gap:7px;color:#5e717e;font-weight:650;font-size:12.5px;white-space:nowrap;
+  padding:6px 11px;border-radius:999px;background:#e4ecef;border:1px solid transparent;
+}
 #link:before,.dot{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
-#link.live{color:#08774f}
-#link.error{color:var(--red)}
-#link.live:before{box-shadow:0 0 0 4px #e0f4ed}
-section{background:#fff;border:1px solid var(--edge);border-radius:15px;min-width:0;padding:var(--pad);box-shadow:0 2px 3px #29475604}
-section>h2,.section-title{margin-bottom:16px}
-.grid{display:grid;gap:var(--gap);margin-top:var(--gap);grid-template-columns:repeat(2,minmax(0,1fr))}
-.lower{grid-template-columns:1.78fr 1fr}
-.status{justify-content:space-between;gap:14px;min-height:74px;padding:16px var(--pad)}
-.status .flex{gap:10px;white-space:nowrap}
-#mode{font-size:20px;font-weight:700}
-#rate{color:var(--teal);font-family:var(--mono)}
-.status .field{border-left:1px solid var(--edge);padding-left:clamp(16px,2.7vw,44px)}
-.field b{font-size:16px;font-variant-numeric:tabular-nums}
-.tag{border-radius:6px;padding:5px 10px;line-height:1.4;font-size:13px;font-weight:600;background:#f0f4f6;color:#526776;gap:6px}
-.tag.ok{background:#e3f5ed;color:#08774f}
-.tag.danger{background:#ffebeb;color:var(--red)}
-.tag.warn{background:#fff2d9;color:var(--amber)}
-.tag.blue{background:#e8f3ff;color:#155e94}
-.notice{padding:11px 17px;margin-bottom:10px;background:#fff5d8;border:1px solid #e8c469;color:#874b05;border-radius:10px;font-weight:600;gap:9px}
-.notice.error{background:#fff0ef;color:var(--red);border-color:#f1adad}
-.notice.info{background:#e9f4ff;border-color:#bfdaf4;color:#155e94}
-#hint{margin:10px 3px 0;font-size:13px;color:var(--sub)}
-.wheel{--accent:var(--teal);--tint:#e3f5f1}
-.wheel.right{--accent:var(--orange);--tint:#fff0e5}
-.wheel{display:grid;grid-template-columns: .67fr 1.28fr 1.27fr 1.35fr;align-items:center;gap:12px}
-.wheel h2{gap:8px;white-space:nowrap}
-.wheel .dot{color:var(--accent);width:9px;height:9px;box-shadow:0 0 0 5px var(--tint);margin:0 5px}
-.metric{min-width:0;align-self:start}
-.metric small{display:block;margin-bottom:4px}
-.value{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;line-height:1.15;color:var(--sub);font-size:13px;min-height:36px}
-.value b{color:var(--ink);font:600 clamp(20px,1.85vw,27px)/1.3 var(--mono);letter-spacing:-.04em;overflow-wrap:anywhere}
-.speed b{color:var(--accent);font-size:clamp(27px,2.4vw,37px)}
-.track{height:5px;border-radius:4px;background:#e9eef1;overflow:hidden;margin-top:6px}
-.track i{display:block;height:100%;background:var(--accent);border-radius:4px;width:0}
-.legend{color:var(--sub);gap:7px;font-size:13px}
-.legend i{display:inline-block;width:17px;height:3px;border-radius:4px}
-.legend .l{background:var(--teal)}
-.legend .r{background:var(--orange);margin-left:7px}
-.chart-head,.chart-left,.stats,.foot-row{flex-wrap:wrap;gap:12px}
-.chart-left{column-gap:20px}
-.scale{border:1px solid #dfe7eb;background:#f1f5f7;border-radius:8px;padding:3px}
-.scale button{font-size:12px;border:1px solid transparent;border-radius:6px;height:27px;padding:0 10px;color:var(--sub);background:transparent}
-.scale [aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 1px 3px #223b441a;border-color:#e0e8ea}
-#chart{display:flex;flex-direction:column}
-#graph{position:relative;flex:1;min-height:190px;margin:13px 0 6px}
-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y}
-canvas.frozen{cursor:crosshair}
-#tooltip{position:absolute;pointer-events:none;top:6px;padding:10px 13px;background:#142f3bf5;color:white;border-radius:9px;box-shadow:0 4px 14px #1234;line-height:1.7;font-size:13px;white-space:pre-line;font-family:var(--mono)}
+#link.wait{color:var(--blue);background:var(--blue-soft);border-color:#bfdcf6}
+#link.live{color:#07754d;background:#dff4eb;border-color:#b5e5d0}
+#link.live:before{box-shadow:0 0 0 3px #08774f24}
+#link.stale{color:var(--amber);background:var(--amber-soft);border-color:#f0cf85}
+#link.error{color:var(--red);background:var(--red-soft);border-color:#f3b4bb}
+
+section{
+  background:var(--card);border:1px solid var(--edge);border-radius:13px;
+  min-width:0;padding:var(--pad);box-shadow:0 2px 5px #18354508;
+}
+.grid{display:grid;gap:var(--gap);grid-template-columns:repeat(2,minmax(0,1fr))}
+.lower{grid-template-columns:1.68fr 1fr}
+
+/* 在线调参折叠抽屉 */
+#tunePanel{
+  padding:10px 15px;background:linear-gradient(180deg,#f9fcfd,#f2f7f9);
+  border:1px solid #c5dbe0;border-radius:11px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+}
+.tune-fields{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.tune-fields label{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--sub)}
+.tune-fields input{width:78px;height:31px;padding:0 8px;font:600 13px var(--mono);text-align:right}
+.tune-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tune-actions button{height:31px;font-size:12.5px;padding:0 10px}
+#sendCfg:enabled{background:var(--teal);color:#fff;border-color:var(--teal)}
+#sendCfg:enabled:hover{background:#00665d}
+
+/* 顶部核心状态条：上下双行高密度指标 */
+.status{
+  display:grid;grid-template-columns:1.35fr repeat(6,minmax(0,1fr));
+  align-items:center;gap:10px;padding:10px 16px;
+}
+.mode-box{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mode-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#mode{font-size:17px;font-weight:760;white-space:nowrap}
+#loopBadge{font-size:11.5px;padding:2px 7px}
+#linkHint{font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#linkHint.warn{color:var(--amber);font-weight:600}
+#linkHint.err{color:var(--red);font-weight:600}
+.status .field{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  border-left:1px solid var(--edge);padding-left:13px;min-width:0;
+}
+.field small{font-size:11.5px;line-height:1.2}
+.field b{font-size:15px;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#rate{color:var(--teal)}
+
+.tag{
+  border-radius:6px;padding:3px 8px;line-height:1.35;font-size:12px;
+  font-weight:650;background:#eef3f5;color:#4f6574;gap:5px;white-space:nowrap;
+}
+.tag.ok{background:var(--teal-soft);color:#066e49}
+.tag.danger{background:var(--red-soft);color:var(--red)}
+.tag.warn{background:var(--amber-soft);color:var(--amber)}
+.tag.blue{background:var(--blue-soft);color:var(--blue)}
+
+/* 左右轮卡片：严格基线对齐 + 正反双向中心零点 PWM 条 */
+.wheel{--accent:var(--teal);--tint:var(--teal-soft)}
+.wheel.right{--accent:var(--orange);--tint:var(--orange-soft)}
+.wheel{
+  display:grid;grid-template-columns:.62fr 1.25fr 1.1fr 1.38fr;
+  align-items:stretch;gap:12px;padding:12px 16px;
+}
+.wheel h2{gap:8px;white-space:nowrap;align-self:center}
+.wheel .dot{color:var(--accent);width:8px;height:8px;box-shadow:0 0 0 4px var(--tint);margin:0 3px}
+.metric{display:flex;flex-direction:column;justify-content:flex-start;min-width:0}
+.metric>small{display:block;margin-bottom:3px;line-height:1.2}
+.value{
+  display:flex;gap:4px;align-items:baseline;height:32px;
+  line-height:1;color:var(--sub);font-size:12px;
+}
+.value b{color:var(--ink);font:650 clamp(19px,1.55vw,24px)/1 var(--mono);letter-spacing:-.03em}
+.speed b{color:var(--accent);font-size:clamp(22px,1.8vw,27px)}
+.sub-meta{font:11px/1.2 var(--mono);color:var(--sub);margin-top:4px;min-height:13px;white-space:nowrap}
+.bi-track{
+  position:relative;height:6px;border-radius:4px;background:#e7eef1;
+  overflow:hidden;margin-top:6px;
+}
+.bi-track::after{
+  content:"";position:absolute;left:50%;top:0;bottom:0;width:1.5px;
+  background:#9bb0bc;transform:translateX(-.75px);
+}
+.bi-track i{
+  position:absolute;top:0;bottom:0;left:50%;width:0;
+  background:var(--accent);border-radius:3px;transition:left .08s,width .08s;
+}
+.bi-track i.neg{background:var(--red)}
+
+/* 趋势与循迹因果诊断卡片 */
+.legend{color:var(--sub);gap:7px;font-size:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:3px}
+.legend .dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px);height:2px}
+.chart-head,.chart-left,.chart-tools,.foot-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.chart-head{justify-content:space-between}
+.chart-left{column-gap:14px}
+.scale{border:1px solid #dbe4e8;background:#eff4f6;border-radius:7px;padding:2px;gap:2px}
+.scale button{
+  font-size:11.5px;border:1px solid transparent;border-radius:5px;
+  height:24px;padding:0 8px;color:var(--sub);background:transparent;
+}
+.scale [aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 1px 2px #1c35401a;border-color:#dce6e9}
+#chart{display:flex;flex-direction:column;min-height:0}
+#graph{position:relative;flex:1;min-height:175px;margin:8px 0 6px}
+#plot{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y}
+#plot.frozen{cursor:crosshair}
+#tooltip{
+  position:absolute;pointer-events:none;top:6px;padding:8px 11px;
+  background:#102834f2;color:white;border-radius:8px;box-shadow:0 4px 14px #0b1d2644;
+  line-height:1.55;font-size:12px;white-space:pre-line;font-family:var(--mono);z-index:3;
+}
 #emptyPlot{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-#emptyPlot span{background:#fff;color:#728490;padding:7px 14px;font-size:13px}
-.sensors{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);min-width:0}
-.sensors section{padding-block:15px}
-.angles{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;margin-top:9px;gap:clamp(8px,1.05vw,17px)}
-.angles small{white-space:nowrap;font-size:12px}
-.angles b{display:block;font:600 clamp(18px,1.65vw,24px)/1.3 var(--mono);letter-spacing:-.04em;margin-top:3px}
-#level{width:clamp(48px,4.5vw,66px)}
-#level.off{opacity:.42;filter:grayscale(1)}
-#grayCard{display:flex;flex-direction:column}
+#emptyPlot span{background:#ffffffd9;color:#6c808d;padding:5px 12px;border-radius:6px;font-size:12.5px}
+
+/* P / D 出力拆解条 + 自动病因判读胶囊 */
+#pdStrip{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+  padding:7px 10px;background:#f5f9fb;border:1px solid #e1ebef;border-radius:9px;margin-bottom:6px;
+}
+.pd-item{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pd-head{display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub)}
+.pd-head b{font-family:var(--mono);color:var(--ink)}
+.pd-bar{position:relative;height:6px;background:#e3ecef;border-radius:3px;overflow:hidden}
+.pd-bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#8ca3b0}
+.pd-bar .deadzone{
+  position:absolute;top:0;bottom:0;left:42.5%;width:15%;
+  border-left:1px dashed #b97a2899;border-right:1px dashed #b97a2899;pointer-events:none;
+}
+.pd-bar i{position:absolute;top:0;bottom:0;left:50%;width:0;border-radius:2px}
+#diagBar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  flex-wrap:wrap;padding-top:2px;
+}
+#verdict{font-size:12px;white-space:normal}
+
+/* 右侧传感器列：H题俯视航向罗盘 + 8路灰度时空瀑布纸带图 */
+.sensors{display:flex;flex-direction:column;gap:var(--gap);min-width:0;min-height:0}
+#attitude{padding:12px 15px;flex:none}
+.angles{
+  display:grid;grid-template-columns:66px repeat(4,minmax(0,1fr));
+  align-items:center;margin-top:8px;gap:8px;
+}
+.angles small{white-space:nowrap;font-size:11.5px;display:block}
+.angles b{display:block;font:650 clamp(15px,1.35vw,19px)/1.25 var(--mono);letter-spacing:-.03em;margin-top:2px}
+#compass{width:62px;height:62px;cursor:pointer}
+#compass.off{opacity:.4;filter:grayscale(1)}
+
+#grayCard{display:flex;flex-direction:column;padding:12px 15px;flex:1;min-height:0}
 #grayCard.lost{border-color:#d95258;box-shadow:0 0 0 1px #d95258 inset;background:#fffafa}
-#gray{font:600 18px var(--mono)}
-#bits{display:grid;gap:7px;grid-template-columns:repeat(8,1fr);margin:14px 0 12px}
-#bits span{display:grid;place-items:center;font:600 14px var(--mono);color:var(--sub);height:41px;background:#f1f5f7;border:1px solid #e2eaee;border-radius:8px}
-#bits .white{background:white;border-color:#cbd7df}
-#bits .black{background:#1e3d49;border-color:#1e3d49;color:white}
+#gray{font:650 15px var(--mono)}
+.gray-lr{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:6px}
+#bits{display:grid;gap:5px;grid-template-columns:repeat(8,1fr);margin:4px 0 7px}
+#bits span{
+  display:grid;place-items:center;font:650 13px var(--mono);color:var(--sub);
+  height:30px;background:#f1f5f7;border:1px solid #dfe8ec;border-radius:6px;
+}
+#bits .white{background:white;border-color:#c9d6de}
+#bits .black{background:#183642;border-color:#183642;color:white}
+
+/* 连续偏差游标尺 */
+.centroid-wrap{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.centroid-scale{
+  position:relative;flex:1;height:8px;border-radius:4px;
+  background:linear-gradient(90deg,#ffdadb 0%,#e3f4ee 38%,#e3f4ee 62%,#ffdadb 100%);
+  border:1px solid #d5e2e7;
+}
+.centroid-scale::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:#6c8796}
+#errPin{
+  position:absolute;top:-3px;width:8px;height:12px;border-radius:3px;
+  background:var(--teal);border:1.5px solid #fff;box-shadow:0 1px 3px #0004;
+  transform:translateX(-4px);left:50%;transition:left .07s;
+}
+#errPin.hold{background:var(--amber)}
+#errText{font:650 12px var(--mono);min-width:86px;text-align:right}
+
+/* 8路灰度时空纸带瀑布图 */
+#ribbonBox{
+  position:relative;flex:1;min-height:58px;border-radius:7px;
+  border:1px solid #dce6ea;background:#f8fbfc;overflow:hidden;margin-bottom:7px;
+}
+#ribbon{position:absolute;inset:0;width:100%;height:100%;display:block}
 #grayInfo{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto}
-.stats{display:flex;align-items:stretch;gap:0;margin:14px 0 0}
-.stat{flex:1;display:flex;justify-content:center;align-items:center;gap:12px;padding:0 12px;border-left:1px solid var(--edge)}
-.stat:first-child{padding:0;border:none}
-.stat:last-child{padding-right:0}
-.stat b{font:600 17px/1.4 var(--mono);overflow-wrap:anywhere}
-#bad.nonzero{color:var(--red)}
-.rx-meta{gap:6px 20px;flex-wrap:wrap;margin:12px 0 10px;font-size:13px;color:var(--sub)}
-.rx-meta b{font:600 14px var(--mono);color:var(--ink);margin-left:4px}
-code{display:block;padding:12px 16px;background:#172f3d;color:#e7f4fa;border-radius:9px;overflow-wrap:anywhere;font:13px/1.7 var(--mono);min-height:92px;max-height:148px;overflow:auto;scrollbar-width:thin}
-#raw{margin-top:12px}
-#rxRaw{min-height:51px;font-size:15px;letter-spacing:.035em;word-spacing:.14em}
-#rxRaw.empty{color:#a9c0cc;font:13px/2 "Microsoft YaHei",sans-serif;letter-spacing:normal}
+
+/* 底部双栏：最近一帧 + 阶段日志与循迹评分 */
+#bottomGrid>section{display:flex;flex-direction:column;min-height:0;padding:11px 15px}
+.rx-meta{gap:4px 14px;flex-wrap:wrap;margin:6px 0;font-size:12px;color:var(--sub)}
+.rx-meta b{font:650 12.5px var(--mono);color:var(--ink);margin-left:3px}
+code{
+  display:block;padding:8px 12px;background:#152c39;color:#e6f4fa;border-radius:8px;
+  overflow-wrap:anywhere;font:12px/1.55 var(--mono);flex:1;min-height:46px;max-height:76px;
+  overflow:auto;scrollbar-width:thin;
+}
+#raw{margin-top:6px}
+#rxRaw{font-size:13px;letter-spacing:.03em;word-spacing:.12em}
+#rxRaw.empty{color:#9eb7c4;font:12px/1.6 "Microsoft YaHei",sans-serif;letter-spacing:normal}
 #rxRaw .marker{color:#62e0c7}
 #rxRaw .check{color:#ffd195}
-#history{max-height:148px;overflow-y:auto;scrollbar-width:thin}
-.entry{display:grid;grid-template-columns:70px 1fr auto;align-items:center;gap:10px;font-size:13px;padding:9px 0;border-bottom:1px solid #ebf0f3}
-.entry time,.entry b{font-family:var(--mono)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px;padding-top:6px;border-top:1px solid #edf2f5}
+.stat{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:0 6px;border-left:1px solid var(--edge)}
+.stat:first-child{padding-left:0;border:none}
+.stat b{font:650 13.5px var(--mono)}
+#bad.nonzero,#lostPkg.nonzero{color:var(--red)}
+
+#history{flex:1;min-height:60px;max-height:112px;overflow-y:auto;scrollbar-width:thin}
+.entry{
+  display:grid;grid-template-columns:56px 1fr auto auto;align-items:center;
+  gap:8px;font-size:12px;padding:5px 0;border-bottom:1px solid #edf2f5;
+}
+.entry time,.entry b,.entry .qual{font-family:var(--mono)}
 .entry time{color:var(--sub)}
-.entry-head{font-size:12px;margin-top:6px;color:var(--sub)}
-#noHistory{padding:30px 0;text-align:center}
-footer{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;margin-top:15px}
-#theme{height:34px;gap:5px;padding:0 10px;font-size:13px;font-weight:500;color:var(--sub)}
-#theme .icon{width:16px}
+.entry .qual{font-size:11px;padding:1px 6px;border-radius:4px;background:#eef5f7;color:#3d5a69}
+.entry-head{font-size:11px;padding:4px 0;color:var(--sub);font-weight:600}
+#noHistory{padding:18px 0;text-align:center}
+
+footer{display:flex;justify-content:space-between;align-items:center;gap:6px 16px;flex-wrap:wrap;padding:0 2px}
+#theme{height:32px;gap:5px;padding:0 9px;font-size:12.5px;font-weight:550;color:var(--sub)}
+#theme .icon{width:15px}
 #wallpaper{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-1}
-.wall{color-scheme:dark;--ink:#fffaff;--sub:#d9dff5;--edge:#d6d6ff3b;--teal:#65f1db;--orange:#ffb276;--red:#ffb1b7;--axis:#d7e2ff75;--grid:#d7e2ff30;background:#101022}
+
+/* 动态壁纸深色毛玻璃主题 (.wall) */
+.wall{
+  color-scheme:dark;--ink:#f8f9ff;--sub:#ccd5f0;--edge:#d6deff33;
+  --card:#151830bd;--bg:#0f1021;
+  --teal:#62f3dc;--teal-soft:#256a6666;--orange:#ffb276;--orange-soft:#6d422466;
+  --red:#ff9aa4;--red-soft:#691d3299;--amber:#ffd485;--amber-soft:#5b3b14b3;
+  --blue:#9cd6ff;--blue-soft:#1c446eb3;
+  --axis:#d7e2ff70;--grid:#d7e2ff24;background:#0f1021;
+}
 .wall body{background:transparent}
-.wall #wallpaper{opacity:.77}
-.wall body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(110deg,#0d102b8c,transparent 68%),linear-gradient(#130f2680,transparent 24%,#15122c30 64%,#110e29a8)}
-.wall section{background:linear-gradient(115deg,#141730c2,#181931a6);box-shadow:inset 0 1px 0 #ffffff0d,0 6px 18px #0506151c}
-.wall .brand,.wall #hint,.wall footer{ text-shadow:0 1px 5px #0a0b24}
-.wall .logo,.wall #connect:enabled{background:#ffafcd;color:#35172b;border-color:#ffc5da}
-.wall #connect:enabled:hover{background:#ffc2da}
+.wall #wallpaper{opacity:.76}
+.wall body:before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(115deg,#0c0f2894,transparent 66%),linear-gradient(#120e2585,transparent 26%,#110e28ad);
+}
+.wall section,.wall #tunePanel{
+  background:linear-gradient(120deg,#151832cc,#191b36b0);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 #ffffff14,0 6px 18px #05061529;
+}
+.wall .brand,.wall footer{text-shadow:0 1px 5px #0a0b24}
+.wall .logo,.wall #connect:enabled,.wall #sendCfg:enabled{background:#ffafcd;color:#35172b;border-color:#ffc5da;box-shadow:none}
+.wall #connect:enabled:hover,.wall #sendCfg:enabled:hover{background:#ffc2da}
 .wall #connect.open:enabled{color:var(--teal);background:#102537d9;border-color:#7eebde80}
-.wall button,.wall select{background:#15172baf;border-color:#d6ddff52}
+.wall button,.wall select,.wall input{background:#161930bf;border-color:#d6ddff47;color:var(--ink)}
 .wall select option{background:#1c203c;color:var(--ink)}
-.wall button:disabled,.wall select:disabled{background:#19193480;color:#c5c9de;border-color:#d6ddff2b}
-.wall button:enabled:hover,.wall select:enabled:hover{background:#383454;border-color:#ffbed7}
+.wall button:disabled,.wall select:disabled,.wall input:disabled{background:#191a3473;color:#9da4c2;border-color:#d6ddff21}
+.wall button:enabled:hover,.wall select:enabled:hover{background:#312e4f;border-color:#ffbed7}
+.wall .kbd{background:#ffffff14;border-color:#ffffff24;color:var(--sub)}
 .wall #theme{color:#ffd4e4;border-color:#ffb0ce80}
-.wall #pause[aria-pressed=true]{color:#bde5ff;background:#223b5f;border-color:#9dd8ff9c}
-.wall #link{background:#171831b5;color:#d3d7e1;padding:8px 12px;border-radius:20px}
-.wall #link.live{color:#7affd7}
-.wall #link.live:before{box-shadow:0 0 0 4px #36eabd25}
-.wall #link.error{color:var(--red)}
-.wall .wheel{--tint:#5effd526}
-.wall .wheel.right{--tint:#ffa96b26}
-.wall .track,.wall #bits span,.wall .tag{color:#e0e6ff;background:#bbc9ff24;border-color:var(--edge)}
-.wall #bits .white{background:#eef2fff0;color:#293055}
-.wall #bits .black{background:#070c20;color:white;border-color:#8596cc}
-.wall #grayCard.lost{background:#390f25c9;border-color:#ff788d;box-shadow:0 0 0 1px #ff788d inset}
-.wall .tag.ok{background:#0c4245d9;color:#88ffda}
-.wall .tag.danger{background:#671c34db;color:#ffbdc7}
-.wall .tag.warn{background:#583617e6;color:#ffdda2}
-.wall .tag.blue{background:#1b4169;color:#c2e9ff}
-.wall .scale,.wall #emptyPlot span{background:#0d112990;color:var(--sub);border-color:var(--edge)}
-.wall .scale button{background:transparent;border-color:transparent}
-.wall .scale [aria-pressed=true]{color:#ffe5f0;background:#92486688;border-color:#ffbdd466}
-.wall code{background:#090d20b3;color:#f3f5ff;box-shadow:inset 0 0 0 1px #bec9ff20}
-.wall #rxRaw.empty{color:#c4cce6}
-.wall .entry{border-color:#dde4ff26}
+.wall #link{background:#181b36cc;color:#d5daf0;border-color:var(--edge)}
+.wall #link.live{color:#7affd7;background:#0e3d3bc4;border-color:#53e3be66}
+.wall #link.stale{color:#ffdda2;background:#553516cc;border-color:#ffb84d66}
+.wall #link.error{color:#ffb3bc;background:#5f1a2fcc}
+.wall .bi-track,.wall #bits span,.wall .tag,.wall .pd-bar{color:#e2e8ff;background:#bcc9ff1f;border-color:var(--edge)}
+.wall #bits .white{background:#eef2fff0;color:#23294a}
+.wall #bits .black{background:#070b1d;color:#62f3dc;border-color:#62f3dc88}
+.wall #pdStrip,.wall #ribbonBox{background:#0c102685;border-color:var(--edge)}
+.wall .centroid-scale{background:linear-gradient(90deg,#631d32 0%,#123e3e 38%,#123e3e 62%,#631d32 100%);border-color:var(--edge)}
+.wall #grayCard.lost{background:#390f25c9;border-color:#ff788d}
+.wall .scale,.wall #emptyPlot span{background:#0d112999;color:var(--sub);border-color:var(--edge)}
+.wall .scale [aria-pressed=true]{color:#ffe5f0;background:#92486699;border-color:#ffbdd466}
+.wall code{background:#080c1eb8;color:#f3f5ff;box-shadow:inset 0 0 0 1px #bec9ff20}
+.wall .entry,.wall .stats{border-color:#dde4ff21}
+.wall .entry .qual{background:#ffffff17;color:#d5e4ff}
 .wall #tooltip{background:#090e24f5;border:1px solid var(--edge)}
-@media(max-width:1200px) and (min-width:1051px),(max-width:380px){
-  #theme span{display:none}
-  #theme{width:34px;padding:0}
-}
-@media(min-width:1051px) and (max-height:960px){
-  :root{--gap:13px;--pad:18px}
-  main{padding:18px 0}
-  header{margin-bottom:16px}
-  .status{min-height:62px;padding-block:12px}
-  #graph{min-height:155px}
-  .sensors section{padding-block:13px}
-  #history{max-height:120px}
-  .stats{margin-top:12px}
-  footer{margin-top:10px}
-}
-@media(max-width:1190px){
-  :root{--pad:18px;--gap:12px}
-  button{padding:0 11px}
-  .actions{gap:7px}
-  .status{gap:11px}
-  .status .field{padding-left:14px}
-  .wheel{gap:8px;grid-template-columns:.68fr 1.25fr 1.3fr 1.25fr}
-  .value{gap:4px}
-  .lower{grid-template-columns:1.6fr 1fr}
-}
-@media(max-width:1050px){
-  header{align-items:center;gap:15px}
-  .actions{width:100%}
-  #link{margin-right:auto}
-  .status{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between}
-  .status .field{padding:0;border:0}
-  .wheel{grid-template-columns:repeat(3,1fr);gap:10px}
-  .wheel h2{grid-column:1/-1}
-  .lower{grid-template-columns:1.55fr 1fr}
-  .chart-left{column-gap:12px}
-  .stat{padding:0 8px;flex-direction:column;gap:2px}
-  .angles{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #level{display:none}
-  #bits{gap:4px}
-}
-@media(max-width:820px){
+
+@media(max-width:1079px){
+  .status{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .mode-box{grid-column:1/3}
+  .status .field:nth-child(4){border-left:none;padding-left:0}
   .lower{grid-template-columns:1fr}
-  .wheel{grid-template-columns:1fr 1fr}
-  .wheel .metric:first-of-type{grid-column:1/-1}
-  .angles{grid-template-columns:auto repeat(3,minmax(0,1fr));gap:15px}
-  #level{display:block;width:60px}
-  #graph{min-height:190px}
-  .status{grid-template-columns:repeat(3,auto)}
+  #graph{min-height:220px}
+  #ribbonBox{min-height:72px}
 }
-@media(max-width:700px){
-  :root{--pad:15px}
-  main{padding-top:18px;width:94%}
+@media(max-width:740px){
   .grid{grid-template-columns:minmax(0,1fr)}
-  .actions{display:grid;grid-template-columns:repeat(2,1fr) 1.6fr;width:100%;gap:8px}
-  #link{grid-row:1;grid-column:1;padding:0}
-  .wall #link{padding:7px 4px;justify-content:center;font-size:12px;gap:5px}
-  #connect{grid-row:1;grid-column:3}
-  .select{grid-row:1;grid-column:2}
-  .select select{padding:0 24px 0 6px;width:100%;font-size:12px}
-  .select svg{right:5px}
-  button{padding:0 7px;gap:4px;font-size:13px}
-  .actions .icon{width:15px}
-  #save{white-space:normal}
-  .status{grid-template-columns:repeat(2,1fr);gap:12px;font-size:13px}
-  .status .flex{gap:6px;white-space:normal}
-  #mode{font-size:17px}
-  .wheel{grid-template-columns:1.05fr 1fr 1.1fr;gap:8px}
-  .metric{align-self:start}
-  .value{min-height:27px}
-  .wheel .metric:first-of-type{grid-column:auto}
-  .value b{font-size:21px}
-  .stat{padding:0 4px;text-align:center}
-  .stat small{font-size:11px}
-  .stat:nth-child(2){flex:1.25}
-  .rx-meta{gap:5px 11px}
-  .rx-meta b{font-size:13px}
-  #rxRaw{font-size:14px;word-spacing:0;padding:12px}
-  .angles{gap:6px}
-  .angles b{font-size:clamp(16px,4.5vw,21px)}
-  #level{width:clamp(38px,11vw,58px)}
-  .chart-head{gap:8px}
-  .section-title{flex-wrap:wrap}
-  #bits span{height:35px}
-  .entry{grid-template-columns:60px 1fr auto;gap:6px}
+  .status{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mode-box{grid-column:1/-1}
+  .status .field{border-left:none;padding-left:0}
+  .wheel{grid-template-columns:repeat(3,1fr)}
+  .wheel h2{grid-column:1/-1}
+  #pdStrip{grid-template-columns:1fr}
+  .angles{grid-template-columns:56px repeat(2,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
 }
 </style>
 </head>
@@ -255,631 +369,1448 @@ footer{display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;ma
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-4 3 2 4-5 5 6"/></symbol>
   <symbol id="radio" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
-  <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="2.8"/></symbol>
   <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></symbol>
   <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
   <symbol id="plug" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5M5 8h14M7 8v5a5 5 0 0 0 10 0V8m-5 10v4"/></symbol>
-  <symbol id="notice" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2" fill="currentColor"/><circle cx="15" cy="12" r="2.2" fill="currentColor"/><circle cx="10" cy="18" r="2.2" fill="currentColor"/></symbol>
 </svg>
 <main>
 <header>
   <div class="brand flex">
     <div class="logo"><svg class="icon"><use href="#radio"/></svg></div>
-    <div><h1>小车状态监视器</h1><small>MSPM0G3507 · ATK-MW1268D</small></div>
-    <button id="theme" aria-pressed="false" aria-label="使用 VS Code 动态壁纸"><svg class="icon"><use href="#photo"/></svg><span>壁纸</span></button>
+    <div><h1>小车状态监视器</h1><small>MSPM0G3507 · ATK-MW1268D · 电赛 24H 诊断终端</small></div>
+    <button id="theme" aria-pressed="false" aria-label="切换动态壁纸"><svg class="icon"><use href="#photo"/></svg><span>壁纸</span></button>
   </div>
   <div class="actions">
     <span id="link" class="flex" role="status">未连接</span>
-    <button id="pause" aria-pressed="false" disabled><svg class="icon"><use href="#pauseIcon"/></svg><span>暂停</span></button>
+    <button id="tuneBtn" aria-pressed="false" title="通过 LoRa 反向通道在线读写车端 PID 参数"><svg class="icon"><use href="#sliders"/></svg><span>在线调参</span></button>
+    <button id="pause" aria-pressed="false" disabled title="快捷键：空格 Space"><svg class="icon"><use href="#pauseIcon"/></svg><span>暂停</span><span class="kbd">Space</span></button>
     <button id="clear" disabled><svg class="icon"><use href="#trash"/></svg>清空</button>
     <button id="save" disabled><svg class="icon"><use href="#export"/></svg><span>导出 CSV (0)</span></button>
     <label class="select" title="电脑端串口波特率 · 8N1">
       <select id="baud" aria-label="串口波特率">
         <option value="9600">9600 bps</option>
-        <option value="19200">19200 bps</option><option value="38400">38400 bps</option>
-        <option value="57600">57600 bps</option><option value="91600">91600 bps</option>
+        <option value="19200">19200 bps</option>
+        <option value="38400">38400 bps</option>
+        <option value="57600">57600 bps</option>
+        <option value="91600">91600 bps</option>
         <option value="115200" selected>115200 bps</option>
       </select><svg class="icon"><use href="#down"/></svg>
     </label>
     <button id="connect"><svg class="icon"><use href="#plug"/></svg><span>连接串口</span></button>
   </div>
 </header>
-<div class="notice flex" id="alert" role="status" hidden><svg class="icon"><use href="#notice"/></svg><span></span></div>
+
+<div id="tunePanel" hidden>
+  <div class="tune-fields">
+    <div class="scale" role="group" aria-label="调参目标控制器">
+      <button type="button" data-pid="T" aria-pressed="true">巡线转向环 (T)</button>
+      <button type="button" data-pid="Y" aria-pressed="false">航向保持环 (Y)</button>
+      <button type="button" data-pid="S" aria-pressed="false">双轮速度环 (S)</button>
+    </div>
+    <label>Kp<input id="inKp" type="number" step="0.05" min="0" max="1000" value="0.800"></label>
+    <label>Ki<input id="inKi" type="number" step="0.05" min="0" max="1000" value="0.000"></label>
+    <label>Kd<input id="inKd" type="number" step="0.02" min="0" max="1000" value="0.150"></label>
+  </div>
+  <div class="tune-actions">
+    <span id="cfgState" class="tag">默认初值 · 连上后自动同步车端</span>
+    <button type="button" id="scaleDown" title="当前 Kp 与 Kd 同步减小 10%">-10%</button>
+    <button type="button" id="scaleUp" title="当前 Kp 与 Kd 同步增大 10%">+10%</button>
+    <button type="button" id="queryCfg" disabled>回读车端</button>
+    <button type="button" id="sendCfg" disabled>下发参数</button>
+  </div>
+</div>
+
 <section class="status">
-  <div class="flex"><span id="mode">等待数据</span><span class="tag blue" id="paused" hidden>已暂停</span></div>
-  <div class="flex field"><small>任务</small><b id="task">—</b></div>
-  <div class="flex field"><small>阶段</small><b id="stage">—</b></div>
-  <div class="flex field"><small>圈数</small><b id="lap">—</b></div>
-  <div class="flex field"><small>累计航向</small><b id="yaw">—</b></div>
-  <div class="flex field"><small>上电时间</small><b id="time">—</b></div>
-  <div class="flex field"><small>实时帧率</small><b id="rate">0 Hz</b></div>
+  <div class="mode-box">
+    <div class="mode-top">
+      <span id="mode">等待数据</span>
+      <span class="tag" id="loopBadge">外环 —</span>
+      <span class="tag blue" id="paused" hidden>已暂停</span>
+    </div>
+    <span id="linkHint">选择电脑端 LoRa 接收器对应的 COM 口（默认 115200 bps，8N1）</span>
+  </div>
+  <div class="field"><small>任务</small><b id="task">—</b></div>
+  <div class="field"><small>当前阶段</small><b id="stage">—</b></div>
+  <div class="field"><small>完成圈数</small><b id="lap">—</b></div>
+  <div class="field"><small>累计航向</small><b id="yaw">—</b></div>
+  <div class="field"><small>上电时间</small><b id="time">—</b></div>
+  <div class="field"><small>实时帧率</small><b id="rate">0 Hz</b></div>
 </section>
-<p id="hint">选择电脑端 LoRa 接收器对应的 COM 口。默认 115200 bps，8N1。</p>
+
 <div class="grid" id="wheels">
   <section class="wheel">
     <h2 class="flex"><i class="dot"></i>左轮</h2>
-    <div class="metric"><small>实时速度</small><div class="value speed"><b id="left">—</b>cm/s</div></div>
-    <div class="metric"><small>分段位移</small><div class="value"><b id="leftX">—</b>cm</div></div>
-    <div class="metric"><small>PWM 占空比</small><div class="value"><b id="leftPWM">—</b>%</div><div class="track"><i id="leftBar"></i></div></div>
+    <div class="metric">
+      <small>实时速度</small>
+      <div class="value speed"><b id="left">—</b><span>cm/s</span></div>
+      <span class="sub-meta" id="leftTarget">目标 — cm/s</span>
+    </div>
+    <div class="metric">
+      <small>分段位移</small>
+      <div class="value"><b id="leftX">—</b><span>cm</span></div>
+      <span class="sub-meta">随阶段自动清零</span>
+    </div>
+    <div class="metric">
+      <small>PWM 驱动输出（双向）</small>
+      <div class="value"><b id="leftPWM">—</b><span>%</span></div>
+      <div class="bi-track" title="中心为 0%，向右正转，向左反转制动"><i id="leftBar"></i></div>
+    </div>
   </section>
   <section class="wheel right">
     <h2 class="flex"><i class="dot"></i>右轮</h2>
-    <div class="metric"><small>实时速度</small><div class="value speed"><b id="right">—</b>cm/s</div></div>
-    <div class="metric"><small>分段位移</small><div class="value"><b id="rightX">—</b>cm</div></div>
-    <div class="metric"><small>PWM 占空比</small><div class="value"><b id="rightPWM">—</b>%</div><div class="track"><i id="rightBar"></i></div></div>
+    <div class="metric">
+      <small>实时速度</small>
+      <div class="value speed"><b id="right">—</b><span>cm/s</span></div>
+      <span class="sub-meta" id="rightTarget">目标 — cm/s</span>
+    </div>
+    <div class="metric">
+      <small>分段位移</small>
+      <div class="value"><b id="rightX">—</b><span>cm</span></div>
+      <span class="sub-meta" id="wheelDiff">实测差速 — cm/s</span>
+    </div>
+    <div class="metric">
+      <small>PWM 驱动输出（双向）</small>
+      <div class="value"><b id="rightPWM">—</b><span>%</span></div>
+      <div class="bi-track" title="中心为 0%，向右正转，向左反转制动"><i id="rightBar"></i></div>
+    </div>
   </section>
 </div>
+
 <div class="grid lower" id="telemetry">
   <section id="chart">
-    <div class="flex spread chart-head">
-      <div class="flex chart-left"><h2>轮速趋势</h2><div class="legend"><i class="l"></i>左轮<i class="r"></i>右轮</div></div>
-      <div class="scale" role="group" aria-label="轮速纵轴量程">
-        <button id="auto" aria-pressed="true">自动缩放</button>
-        <button id="fixed" aria-pressed="false" title="固定在 −60 至 60 cm/s">固定 ±60</button>
+    <div class="chart-head">
+      <div class="chart-left">
+        <div class="scale" role="group" aria-label="图表视图模式">
+          <button id="viewDiag" aria-pressed="true">循迹因果诊断</button>
+          <button id="viewSpeed" aria-pressed="false">左右轮速趋势</button>
+        </div>
+        <div class="legend" id="chartLegend"></div>
+      </div>
+      <div class="chart-tools">
+        <div class="scale" role="group" aria-label="采样窗口帧数">
+          <button data-win="100" aria-pressed="false">100帧</button>
+          <button data-win="240" aria-pressed="true">240帧</button>
+          <button data-win="500" aria-pressed="false">500帧</button>
+        </div>
+        <div class="scale" id="scaleBox" role="group" aria-label="纵轴量程">
+          <button id="auto" aria-pressed="true">自动量程</button>
+          <button id="fixed" aria-pressed="false" title="轮速固定 ±60 cm/s，差速固定 ±30 cm/s">固定量程</button>
+        </div>
       </div>
     </div>
+
     <div id="graph">
-      <canvas id="plot" aria-label="左右轮速度曲线，暂停后可悬停或按左右键查看历史帧" tabindex="0"></canvas>
-      <div id="emptyPlot"><span>等待接收轮速数据</span></div>
+      <canvas id="plot" aria-label="实时遥测与循迹因果分析曲线，暂停后可悬停或按左右键逐帧回放" tabindex="0"></canvas>
+      <div id="emptyPlot"><span>等待接收小车遥测帧…</span></div>
       <div id="tooltip" hidden></div>
     </div>
-    <div class="flex spread foot-row"><small id="range">最近 100 帧 · cm/s</small><small id="plotHelp">暂停后可悬停查看历史帧</small></div>
-  </section>
-  <div class="sensors">
-  <section id="attitude">
-    <div class="flex spread"><h2>姿态角</h2><span id="imu" class="tag">IMU —</span></div>
-    <div class="angles">
-      <svg id="level" viewBox="0 0 80 80" aria-hidden="true">
-        <defs><clipPath id="window"><circle cx="40" cy="40" r="33"/></clipPath></defs>
-        <circle cx="40" cy="40" r="38" fill="#f3f7f9" stroke="#dce7eb"/>
-        <g clip-path="url(#window)">
-          <rect x="5" y="5" width="70" height="70" fill="#daeefa"/>
-          <g id="horizon">
-            <rect x="-20" y="40" width="120" height="90" fill="#89c4bb"/>
-            <path d="M-20 40H100M32 31h16M32 49h16M36 22h8M36 58h8" fill="none" stroke="white" stroke-width="1.8"/>
-          </g>
-        </g>
-        <path d="M13 40h14l5 5 8-9 8 9 5-5h14" fill="none" stroke="#144351" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M36 7h8l-4 6z" fill="#144351"/>
-      </svg>
-      <div><small>横滚 Roll</small><b id="roll">—</b></div>
-      <div><small>俯仰 Pitch</small><b id="pitch">—</b></div>
-      <div><small>偏航 Yaw</small><b id="heading">—</b></div>
+
+    <div id="pdStrip">
+      <div class="pd-item">
+        <div class="pd-head"><span>P 项差速出力 (2·Pout)</span><b id="pVal">—</b></div>
+        <div class="pd-bar"><span class="deadzone" title="虚线内为 ±3 cm/s 最小有效转向死区参考"></span><i id="pBar" style="background:var(--teal)"></i></div>
+      </div>
+      <div class="pd-item">
+        <div class="pd-head"><span>D 项阻尼出力 (2·Dout)</span><b id="dVal">—</b></div>
+        <div class="pd-bar"><i id="dBar" style="background:var(--purple)"></i></div>
+      </div>
+      <div class="pd-item">
+        <div class="pd-head"><span>差速跟随 (实测 / 目标)</span><b id="dvVal">—</b></div>
+        <div class="pd-bar"><span class="deadzone" title="虚线内为 ±3 cm/s 最小有效转向死区参考"></span><i id="dvBar" style="background:var(--orange)"></i></div>
+      </div>
+    </div>
+
+    <div id="diagBar">
+      <span class="tag" id="verdict">等待进入巡线或航向阶段以生成自动诊断结论</span>
+      <small id="range">最近 240 帧 · 空格暂停后悬停或按 ← → 全界面逐帧回放</small>
     </div>
   </section>
-  <section id="grayCard">
-    <div class="flex spread"><h2>灰度传感器</h2><b id="gray">—</b></div>
-    <div id="bits"></div>
-    <div id="grayInfo"><span class="tag" id="trackState">等待数据</span><small id="detected">黑线通道 — / 8</small></div>
-  </section>
+
+  <div class="sensors">
+    <section id="attitude">
+      <div class="flex spread">
+        <h2>车头航向罗盘 & 姿态</h2>
+        <span id="imu" class="tag">IMU —</span>
+      </div>
+      <div class="angles">
+        <svg id="compass" class="off" viewBox="0 0 80 80" title="点击将当前偏航角设为 0° 视觉参考轴（绿线为 AB/CD 轴，虚线为 ±38.66° 对角线参考）">
+          <circle cx="40" cy="40" r="36" fill="#f3f7f9" stroke="#cbdbe2" stroke-width="1.6"/>
+          <g id="dialRef">
+            <line x1="40" y1="7" x2="40" y2="73" stroke="#007d71" stroke-width="1.5" stroke-opacity=".55"/>
+            <line x1="19" y1="14" x2="61" y2="66" stroke="#155e94" stroke-width="1.1" stroke-dasharray="3 3" stroke-opacity=".5"/>
+            <line x1="61" y1="14" x2="19" y2="66" stroke="#155e94" stroke-width="1.1" stroke-dasharray="3 3" stroke-opacity=".5"/>
+          </g>
+          <g id="carNeedle">
+            <rect x="33" y="25" width="14" height="28" rx="4" fill="#007d71" fill-opacity=".18" stroke="#007d71" stroke-width="1.6"/>
+            <path d="M40 13l7 13H33z" fill="#d55b16"/>
+            <circle cx="40" cy="40" r="2.8" fill="#102a37"/>
+          </g>
+        </svg>
+        <div><small>单圈偏航 Yaw</small><b id="heading">—</b></div>
+        <div><small>转向角速度 ωz</small><b id="gyroZ">—</b></div>
+        <div><small>横滚 Roll</small><b id="roll">—</b></div>
+        <div><small>俯仰 Pitch</small><b id="pitch">—</b></div>
+      </div>
+    </section>
+
+    <section id="grayCard">
+      <div class="flex spread">
+        <h2>8 路灰度与时空纸带</h2>
+        <b id="gray">—</b>
+      </div>
+      <div class="gray-lr"><span>◀ 左 L (bit0 · +30)</span><span>右 R (bit7 · -30) ▶</span></div>
+      <div id="bits"></div>
+      <div class="centroid-wrap">
+        <small>等效偏差</small>
+        <div class="centroid-scale" title="巡线加权位置偏差 (-30 ~ +30)"><i id="errPin"></i></div>
+        <span id="errText">—</span>
+      </div>
+      <div id="ribbonBox" title="最近帧 8 路灰度时空瀑布图（深色块=黑线，橙线=加权偏差轨迹）">
+        <canvas id="ribbon"></canvas>
+      </div>
+      <div id="grayInfo">
+        <span class="tag" id="trackState">等待数据</span>
+        <small id="detected">黑线通道 — / 8</small>
+      </div>
+    </section>
   </div>
 </div>
-<div class="grid lower">
+
+<div class="grid lower" id="bottomGrid">
   <section id="packets">
-    <div class="flex spread chart-head">
+    <div class="flex spread">
       <div class="flex chart-left"><h2 id="frameTitle">最近一帧</h2><small id="age">尚未接收</small></div>
       <div class="scale" role="group" aria-label="数据帧来源">
-        <button id="uartView" aria-pressed="true" title="硬件 UART3 · PA13 RX · 115200 8N1">UART_0_INST</button>
-        <button id="carView" aria-pressed="false">LoRa 原帧</button>
+        <button id="carView" aria-pressed="true">LoRa 状态帧</button>
+        <button id="uartView" aria-pressed="false" title="硬件 UART3 · PA13 RX · 115200 8N1">UART_0 透传</button>
       </div>
     </div>
-    <div id="uartPanel">
+    <code id="raw">—</code>
+    <div id="uartPanel" hidden>
       <div class="flex rx-meta">
-        <span id="rxState" class="tag" title="UART3 数据到达与本次车端采样的时间差">等待接收</span>
-        <span>接收帧号 <b id="rxNo">—</b></span><span>载荷 <b id="rxLen">—</b></span>
-        <span>车端接收 <b id="rxTime">—</b></span>
+        <span id="rxState" class="tag">等待接收</span>
+        <span>帧号 <b id="rxNo">—</b></span>
+        <span>载荷 <b id="rxLen">—</b></span>
+        <span>车端时刻 <b id="rxTime">—</b></span>
       </div>
-      <code id="rxRaw" aria-label="UART_0_INST 接收的完整十六进制数据帧">等待 UART3 · PA13 输入有效数据帧</code>
+      <code id="rxRaw" class="empty">等待 UART3 · PA13 输入有效数据帧</code>
     </div>
-    <code id="raw" hidden>—</code>
     <div class="stats">
-      <div class="stat"><small>LoRa 有效帧</small><b id="count">0</b></div>
-      <div class="stat"><small>格式或校验错误</small><b id="bad">0</b></div>
-      <div class="stat"><small>LoRa 帧号</small><b id="sequence">—</b></div>
+      <div class="stat"><small>有效帧</small><b id="count">0</b></div>
+      <div class="stat"><small>校验错</small><b id="bad">0</b></div>
+      <div class="stat"><small>无线丢包</small><b id="lostPkg">0</b></div>
+      <div class="stat"><small>当前序号</small><b id="sequence">—</b></div>
     </div>
   </section>
+
   <section>
-    <div class="flex spread"><h2>阶段日志</h2><small id="events">0 条记录</small></div>
-    <div class="entry entry-head"><span>上电时间</span><span>状态变化</span><span>上一段耗时</span></div>
+    <div class="flex spread"><h2>阶段日志 & 巡线质量评分</h2><small id="events">0 条记录</small></div>
+    <div class="entry entry-head"><span>时刻</span><span>阶段迁移 / 调参事件</span><span>循线体检</span><span>阶段耗时</span></div>
     <div id="history">
-      <div id="noHistory" class="muted">任务、阶段或圈数变化时自动记录</div>
+      <div id="noHistory" class="muted">任务切换、弯道巡线结算或在线下发参数时自动记录</div>
       <div id="entries"></div>
     </div>
   </section>
 </div>
-<footer><span>只读监视 · 最多缓存 18000 帧，关闭或清空前请先导出</span><span>阶段耗时按小车上电时间计算</span></footer>
+
+<footer>
+  <span id="footHint">缓存上限 18000 帧 · 支持旧版与新版 D=/K= 扩展诊断协议</span>
+  <span>快捷键：Space 暂停/继续 · 暂停后 ← → 单帧步进 · 点击罗盘重置视觉基准</span>
+</footer>
 </main>
+
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const put = (id, value) => {
-  const el=$(id);
-  if(el.textContent!==String(value)) el.textContent=value;
+  const el = $(id);
+  if (el && el.textContent !== String(value)) el.textContent = value;
 };
 const now = () => performance.now();
-const CAPACITY = 18000, WINDOW = 100, TIMEOUT = 1000;
-const samples = [], arrivals = [], events = [];
-let received = 0, errors = 0, pending = '', lastValid = null, openedAt = 0;
-let session = null, connected = false, problem = '', pausedFrames = null, cursor = null;
-let phaseStart = null, lastPhase = null, eventCount = 0, autoRange = true;
-let uartPart = null, uartComplete = null;
-const seconds = ms => (ms / 1000).toFixed(1) + ' s';
-const view = () => pausedFrames ?? samples.slice(-WINDOW);
-const current = () => cursor === null ? view().at(-1) : pausedFrames[cursor];
-const modes = {STOP:'已停 / 待机', WAIT:'发车倒计时', RUN:'行驶中'};
+const CAPACITY = 18000, TIMEOUT = 1000;
+const GRAY_WEIGHTS = [30, 15, 5, 1, -1, -5, -15, -30];
 
-for (let i=0; i<8; ++i) {
+const STAGE_NAMES = {
+  1: {0:'待机', 1:'离A直行', 2:'AB直行', 3:'已完成'},
+  2: {0:'待机', 1:'离A直行', 2:'AB直行', 3:'BC巡线', 4:'CD直行', 5:'DA巡线', 6:'已完成'},
+  3: {0:'待机', 1:'离A斜线', 2:'AC斜线', 3:'CB巡线', 4:'BD斜线', 5:'DA巡线', 6:'已完成'},
+  4: {0:'待机', 1:'离A斜线', 2:'AC斜线', 3:'CB巡线', 4:'BD斜线', 5:'DA巡线', 6:'已完成'}
+};
+
+const samples = [], arrivals = [], events = [];
+let winSize = 240, chartMode = 'diag', autoRange = true;
+let received = 0, errors = 0, lostPackets = 0, lastSeq = null;
+let pending = '', lastValid = null, openedAt = 0;
+let session = null, connected = false, problem = '', pausedFrames = null, cursor = null;
+let phaseStart = null, lastPhase = null, phaseFrames = [], eventCount = 0;
+let uartPart = null, uartComplete = null;
+let lastGrayHold = 0, compassBaseYaw = 0, compassLatched = false;
+
+/* 在线调参缓存（默认与 app_config.h 一致，收到车端 K= 后自动覆盖） */
+const pidStore = {
+  T: {kp: 0.800, ki: 0.000, kd: 0.150, label: '巡线环'},
+  Y: {kp: 40.000, ki: 0.000, kd: 4.000, label: '航向环'},
+  S: {kp: 10.000, ki: 0.800, kd: 5.000, label: '速度环'}
+};
+let activeTuneTarget = 'T', cfgSeq = 1, pendingCfg = null, lastAckSeen = 0, syncedOnce = false;
+
+const seconds = ms => (ms / 1000).toFixed(1) + ' s';
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const view = () => pausedFrames ?? samples.slice(-winSize);
+const current = () => cursor === null ? view().at(-1) : pausedFrames[cursor];
+const modes = {STOP:'待机 / 已停', WAIT:'发车倒计时', RUN:'行驶中'};
+
+for (let i = 0; i < 8; ++i) {
   const cell = document.createElement('span');
   cell.textContent = i;
   $('bits').append(cell);
 }
 
-// 老固件没有位移与占空比，保留空值，避免把未上报的数据误读成零。
-const pattern = /^CAR n=(\d{1,5}) ms=(\d{1,10}) T=(-?\d{1,5}) S=(-?\d{1,5}) lap=(-?\d{1,5}) (STOP|WAIT|RUN) L=(-?\d{1,8}) R=(-?\d{1,8}) yaw=(-?\d{1,8}) gray=([A-F0-9]{2}) imu=(\d{1,3})(?: XL=(-?\d{1,8}) XR=(-?\d{1,8}) PL=(\d{1,4}) PR=(\d{1,4}))?(?: A=(-?\d{1,4}),(-?\d{1,4}),(-?\d{1,4}))?(?: U=(\d{1,10}),(\d{1,10}),(\d{1,3}),((?:[A-F0-9]{2})+))?\*([A-F0-9]{2})$/;
-function parseFrame(line){
-  if(line.length>238) return null;
-  const m=pattern.exec(line);
-  if(!m) return null;
-  const [,n,ms,task,stage,lap,mode,L,R,yaw,gray,imu,xl,xr,pl,pr,roll,pitch,heading,rxNo,rxMs,offset,data,hex]=m;
-  let sum=0;
-  for(let i=0; i<line.length-3; ++i) sum^=line.charCodeAt(i);
-  if(sum!==parseInt(hex,16) || +n>65535 || +ms>4294967295 || +imu>255 || +pl>1000 || +pr>1000) return null;
-  if(Math.abs(roll)>1800 || Math.abs(pitch)>900 || Math.abs(heading)>1800) return null;
-  if(+rxNo>4294967295 || +rxMs>4294967295 || +offset>260) return null;
-  const tenth = v => v === undefined ? null : Number(v)/10;
-  return {raw:line, pc:new Date().toISOString(), n:+n, ms:+ms, task:+task, stage:+stage,
-    lap:+lap, mode, L:+L, R:+R, yaw:+yaw, gray, imu:+imu, xl:tenth(xl), xr:tenth(xr),
-    pl:tenth(pl), pr:tenth(pr), roll:tenth(roll), pitch:tenth(pitch), heading:tenth(heading),
-    part:data ? {n:+rxNo,ms:+rxMs,offset:+offset,data} : null, change:'', duration:null};
+function stageLabel(task, stage) {
+  const name = STAGE_NAMES[task]?.[stage];
+  return name ? `${stage} · ${name}` : String(stage);
 }
 
-// 只拼接同一帧的连续分片。新快照与已经用于历史回看的帧互不修改。
-function readUart(f){
-  const p=f.part;
-  f.part=null;
-  f.rx=p ? uartComplete : null;
-  f.rxNote='';
-  if(!p){uartPart=uartComplete=null;return;}
-  if(!p.offset) uartPart={n:p.n,ms:p.ms,hex:''};
-  if(!uartPart || uartPart.n!==p.n || uartPart.ms!==p.ms || uartPart.hex.length!==2*p.offset){
-    uartPart=null;
-    f.rxNote='等待分片起点';
-    return;
-  }
-  uartPart.hex+=p.data;
-  const hex=uartPart.hex;
-  const size=parseInt(hex.slice(4,6),16)+6;
-  if(hex.length>=6 && hex.startsWith('AA55') && hex.length<size*2){
-    f.rxNote='正在接收 '+hex.length/2+' / '+size+' B';
-    if(uartComplete?.n===p.n && uartComplete.ms===p.ms) f.rxNote='';
-    return;
-  }
-  uartPart=null;
-  const bytes=hex.match(/../g);
-  const sum=bytes.slice(3,-3).reduce((s,b)=>s+parseInt(b,16),0)&255;
-  if(!hex.startsWith('AA55') || !hex.endsWith('BBCC') || size!==bytes.length || sum!==parseInt(bytes.at(-3),16)){
-    f.rxNote='串口帧校验错误';
-    return;
-  }
-  uartComplete={n:p.n,ms:p.ms,hex};
-  f.rx=uartComplete;
+function inferLoop(task, stage, mode) {
+  if (mode !== 'RUN') return 0;
+  if (task >= 2 && task <= 4 && (stage === 3 || stage === 5)) return 1;
+  if (task >= 1 && task <= 4 && (stage === 1 || stage === 2 || stage === 4)) return 2;
+  return 0;
 }
 
-function renderUart(f){
-  const rx=f?.rx;
-  const age=rx ? (f.ms-rx.ms)>>>0 : null;
-  const display=$('rxRaw');
-  const state=$('rxState');
-  put('rxNo',rx ? rx.n : '—');
-  put('rxTime',rx ? (rx.ms/1000).toFixed(3)+' s' : '—');
-  put('rxLen',rx ? (rx.hex.length/2-6)+' B' : '—');
-  display.classList.toggle('empty',!rx);
-  if(!rx){
-    put('rxState',f?.rxNote || '等待接收');
-    state.className='tag'+(f?.rxNote?.includes('错误') ? ' danger' : '');
-    put('rxRaw',f && f.roll===null ? '旧版固件未上报串口数据，请更新小车固件。' :
-      f?.rxNote ? '收齐并校验通过后显示完整帧' : '等待 UART3 · PA13 输入有效数据帧');
+function computeGrayError(mask) {
+  let sum = 0, count = 0;
+  for (let i = 0; i < 8; ++i) {
+    if (!(mask & (1 << i))) { sum += GRAY_WEIGHTS[i]; ++count; }
+  }
+  if (count === 0) return {err: lastGrayHold, hold: true, dark: 0};
+  const err = sum / count;
+  lastGrayHold = err;
+  return {err, hold: false, dark: count};
+}
+
+/* 兼容三代协议：旧版基础帧、带位移/姿态帧、新版带 D= 控制环诊断与 K= 参数回读帧 */
+const headPattern = /^CAR n=(\d{1,5}) ms=(\d{1,10}) T=(-?\d{1,5}) S=(-?\d{1,5}) lap=(-?\d{1,5}) (STOP|WAIT|RUN) L=(-?\d{1,8}) R=(-?\d{1,8}) yaw=(-?\d{1,8}) gray=([A-F0-9]{2}) imu=(\d{1,3})(.*)\*([A-F0-9]{2})$/;
+
+function parseFrame(line) {
+  if (line.length > 245) return null;
+  const m = headPattern.exec(line);
+  if (!m) return null;
+  const [, n, ms, task, stage, lap, mode, L, R, yaw, gray, imu, rest, hex] = m;
+  let sum = 0;
+  for (let i = 0; i < line.length - 3; ++i) sum ^= line.charCodeAt(i);
+  if (sum !== parseInt(hex, 16) || +n > 65535 || +ms > 4294967295 || +imu > 255) return null;
+
+  let xl = null, xr = null, pl = null, pr = null, roll = null, pitch = null, heading = null;
+  let diag = null, gains = null, part = null;
+
+  if (rest) {
+    const tokens = rest.trim().split(/\s+/);
+    for (const tok of tokens) {
+      if (!tok) continue;
+      const eq = tok.indexOf('=');
+      if (eq < 0) return null;
+      const k = tok.slice(0, eq), val = tok.slice(eq + 1);
+      if (k === 'XL') xl = Number(val) / 10;
+      else if (k === 'XR') xr = Number(val) / 10;
+      else if (k === 'PL') { if (+val > 1000 || +val < 0) return null; pl = Number(val) / 10; }
+      else if (k === 'PR') { if (+val > 1000 || +val < 0) return null; pr = Number(val) / 10; }
+      else if (k === 'A') {
+        const a = val.split(',').map(Number);
+        if (a.length !== 3 || Math.abs(a[0]) > 1800 || Math.abs(a[1]) > 900 || Math.abs(a[2]) > 1800) return null;
+        [roll, pitch, heading] = a.map(v => v / 10);
+      } else if (k === 'D') {
+        const d = val.split(',').map(Number);
+        if (d.length !== 11 || d.some(Number.isNaN)) return null;
+        diag = {
+          loop: d[0], vL: d[1] / 10, vR: d[2] / 10, tL: d[3] / 10, tR: d[4] / 10,
+          err: d[5] / 10, pOut: d[6] / 10, dOut: d[7] / 10, gz: d[8] / 10,
+          sPL: d[9] / 10, sPR: d[10] / 10
+        };
+      } else if (k === 'K') {
+        const g = val.split(',').map(Number);
+        if (g.length === 10 && !g.some(Number.isNaN)) {
+          gains = {
+            ack: g[0],
+            T: {kp: g[1] / 1000, ki: g[2] / 1000, kd: g[3] / 1000},
+            Y: {kp: g[4] / 1000, ki: g[5] / 1000, kd: g[6] / 1000},
+            S: {kp: g[7] / 1000, ki: g[8] / 1000, kd: g[9] / 1000}
+          };
+        }
+      } else if (k === 'U') {
+        const um = /^(\d{1,10}),(\d{1,10}),(\d{1,3}),((?:[A-F0-9]{2})+)$/.exec(val);
+        if (!um || +um[3] > 260) return null;
+        part = {n: +um[1], ms: +um[2], offset: +um[3], data: um[4]};
+      }
+    }
+  }
+
+  const mask = parseInt(gray, 16);
+  const gInfo = computeGrayError(mask);
+  const prev = samples.at(-1);
+  const dtS = prev && +ms > prev.ms ? (+ms - prev.ms) / 1000 : 0;
+  const estGz = (!+imu && prev && !prev.imu && dtS > 0.01 && dtS < 1.0) ? ((+yaw - prev.yaw) / dtS) : 0;
+
+  const vL = diag ? diag.vL : +L;
+  const vR = diag ? diag.vR : +R;
+  const sPL = diag ? diag.sPL : pl;
+  const sPR = diag ? diag.sPR : pr;
+  const loop = diag ? diag.loop : inferLoop(+task, +stage, mode);
+
+  return {
+    raw: line, pc: new Date().toISOString(),
+    n: +n, ms: +ms, task: +task, stage: +stage, lap: +lap, mode,
+    L: vL, R: vR, yaw: +yaw, gray, mask, dark: gInfo.dark,
+    grayErr: gInfo.err, grayHold: gInfo.hold,
+    imu: +imu, xl, xr, pl: sPL, pr: sPR,
+    roll, pitch, heading,
+    hasDiag: !!diag, loop,
+    tL: diag ? diag.tL : null,
+    tR: diag ? diag.tR : null,
+    ctrlErr: diag ? diag.err : gInfo.err,
+    pOut: diag ? diag.pOut : null,
+    dOut: diag ? diag.dOut : null,
+    dV: vR - vL,
+    dVCmd: diag ? (diag.tR - diag.tL) : null,
+    dPWM: (sPR !== null && sPL !== null) ? (sPR - sPL) : 0,
+    gz: diag ? diag.gz : estGz,
+    gains, part, change: '', duration: null, quality: ''
+  };
+}
+
+function handleGainsSync(gains) {
+  if (!gains) return;
+  for (const key of ['T', 'Y', 'S']) {
+    pidStore[key].kp = gains[key].kp;
+    pidStore[key].ki = gains[key].ki;
+    pidStore[key].kd = gains[key].kd;
+  }
+  if (!syncedOnce) {
+    syncedOnce = true;
+    loadTuneInputs(activeTuneTarget);
+    setCfgBadge('已自动同步车端 PID', 'ok');
+  }
+  if (pendingCfg && gains.ack === pendingCfg.id) {
+    clearTimeout(pendingCfg.timer);
+    const info = pendingCfg;
+    pendingCfg = null;
+    loadTuneInputs(activeTuneTarget);
+    setCfgBadge(`✓ 车端已生效 (${info.summary})`, 'ok');
+    pushCustomEvent(samples.at(-1)?.ms ?? 0, `在线改参 ${info.summary}`, '车端已确认');
+  }
+  lastAckSeen = gains.ack;
+}
+
+function readUart(f) {
+  const p = f.part;
+  f.part = null;
+  f.rx = p ? uartComplete : null;
+  f.rxNote = '';
+  if (!p) { uartPart = uartComplete = null; return; }
+  if (!p.offset) uartPart = {n: p.n, ms: p.ms, hex: ''};
+  if (!uartPart || uartPart.n !== p.n || uartPart.ms !== p.ms || uartPart.hex.length !== 2 * p.offset) {
+    uartPart = null;
+    f.rxNote = '等待分片起点';
     return;
   }
-  put('rxState',f.rxNote ? f.rxNote+' · 显示上一帧' : age>=TIMEOUT ? seconds(age)+' 未更新' : '采样前 '+seconds(age));
-  state.className='tag '+(f.rxNote.includes('错误') ? 'danger' : f.rxNote || age>=TIMEOUT ? 'warn':'ok');
-  const bytes=rx.hex.match(/../g);
+  uartPart.hex += p.data;
+  const hex = uartPart.hex;
+  const size = parseInt(hex.slice(4, 6), 16) + 6;
+  if (hex.length >= 6 && hex.startsWith('AA55') && hex.length < size * 2) {
+    f.rxNote = '接收中 ' + (hex.length / 2) + '/' + size + 'B';
+    if (uartComplete?.n === p.n && uartComplete.ms === p.ms) f.rxNote = '';
+    return;
+  }
+  uartPart = null;
+  const bytes = hex.match(/../g);
+  const sum = bytes.slice(3, -3).reduce((s, b) => s + parseInt(b, 16), 0) & 255;
+  if (!hex.startsWith('AA55') || !hex.endsWith('BBCC') || size !== bytes.length || sum !== parseInt(bytes.at(-3), 16)) {
+    f.rxNote = '帧校验错误';
+    return;
+  }
+  uartComplete = {n: p.n, ms: p.ms, hex};
+  f.rx = uartComplete;
+}
+
+function renderUart(f) {
+  const rx = f?.rx;
+  const age = rx ? (f.ms - rx.ms) >>> 0 : null;
+  const display = $('rxRaw'), state = $('rxState');
+  put('rxNo', rx ? rx.n : '—');
+  put('rxTime', rx ? (rx.ms / 1000).toFixed(2) + 's' : '—');
+  put('rxLen', rx ? (rx.hex.length / 2 - 6) + 'B' : '—');
+  display.classList.toggle('empty', !rx);
+  if (!rx) {
+    put('rxState', f?.rxNote || '等待接收');
+    state.className = 'tag' + (f?.rxNote?.includes('错误') ? ' danger' : '');
+    put('rxRaw', f?.rxNote ? '收齐并校验通过后显示完整帧' : '等待 UART3 · PA13 输入有效数据帧');
+    return;
+  }
+  put('rxState', f.rxNote ? f.rxNote : age >= TIMEOUT ? seconds(age) + '未更' : '延迟 ' + seconds(age));
+  state.className = 'tag ' + (f.rxNote.includes('错误') ? 'danger' : f.rxNote || age >= TIMEOUT ? 'warn' : 'ok');
+  const bytes = rx.hex.match(/../g);
   display.replaceChildren();
-  for(const [part,cls,title] of [[bytes.slice(0,2),'marker','帧头'],[bytes.slice(2,3),'check','载荷长度'],
-      [bytes.slice(3,-3),'','数据'],[bytes.slice(-3,-2),'check','累加校验'],[bytes.slice(-2),'marker','帧尾']]){
-    if(!part.length) continue;
-    const span=document.createElement('span');
-    span.title=title;
-    span.className=cls;
-    span.textContent=part.join(' ');
-    if(display.childNodes.length) display.append(' ');
+  for (const [part, cls, title] of [
+    [bytes.slice(0, 2), 'marker', '帧头'], [bytes.slice(2, 3), 'check', '长度'],
+    [bytes.slice(3, -3), '', '载荷'], [bytes.slice(-3, -2), 'check', '校验'], [bytes.slice(-2), 'marker', '帧尾']
+  ]) {
+    if (!part.length) continue;
+    const span = document.createElement('span');
+    span.title = title; span.className = cls; span.textContent = part.join(' ');
+    if (display.childNodes.length) display.append(' ');
     display.append(span);
   }
 }
 
-for(const id of ['uartView','carView']){
-  $(id).onclick=()=>{
-    const uart=id==='uartView';
-    $('uartView').setAttribute('aria-pressed',String(uart));
-    $('carView').setAttribute('aria-pressed',String(!uart));
-    $('uartPanel').hidden=!uart;
-    $('raw').hidden=uart;
+for (const id of ['carView', 'uartView']) {
+  $(id).onclick = () => {
+    const isUart = id === 'uartView';
+    $('uartView').setAttribute('aria-pressed', String(isUart));
+    $('carView').setAttribute('aria-pressed', String(!isUart));
+    $('uartPanel').hidden = !isUart;
+    $('raw').hidden = isUart;
   };
 }
 
-// 用下位机的毫秒计数标记阶段边界。分批到达的串口数据仍按原采样时刻计算。
-function trackPhase(f){
-  const prev=lastPhase;
-  const reset=prev && f.ms<prev.ms && prev.ms-f.ms<0x80000000;
-  const changes=[];
-  if(!prev || reset){
-    phaseStart=f.ms;
-    if(reset) changes.push('小车计时重置');
+function summarizePhaseQuality(frames, prev) {
+  if (!frames.length || !prev) return '';
+  const wasTrace = prev.task >= 2 && (prev.stage === 3 || prev.stage === 5);
+  const wasStraight = prev.task >= 1 && (prev.stage === 1 || prev.stage === 2 || prev.stage === 4);
+  if (!wasTrace && !wasStraight) return '';
+  let sq = 0, crossings = 0, lostCnt = 0, prevSign = 0;
+  for (const fr of frames) {
+    const e = (wasTrace && !fr.hasDiag) ? fr.grayErr : fr.ctrlErr;
+    sq += e * e;
+    if (wasTrace && fr.mask === 255) ++lostCnt;
+    const s = Math.abs(e) > 0.8 ? Math.sign(e) : 0;
+    if (s && prevSign && s !== prevSign) ++crossings;
+    if (s) prevSign = s;
+  }
+  const rmse = Math.sqrt(sq / frames.length).toFixed(1);
+  return wasTrace
+    ? `RMSE ${rmse} · 摆${crossings}次${lostCnt ? ' · 丢' + lostCnt : ''}`
+    : `航向RMSE ${rmse}°`;
+}
+
+function pushCustomEvent(ms, change, quality = '') {
+  events.unshift({ms, change, duration: null, quality});
+  if (events.length > 200) events.pop();
+  ++eventCount;
+  if (!pausedFrames) showEvents();
+}
+
+function trackPhase(f) {
+  const prev = lastPhase;
+  const reset = prev && f.ms < prev.ms && prev.ms - f.ms < 0x80000000;
+  const changes = [];
+  if (!prev || reset) {
+    phaseStart = f.ms;
+    phaseFrames = [f];
+    lastGrayHold = 0;
+    if (reset) changes.push('小车上电重置');
   } else {
-    for(const [field,label] of [['task','任务'],['stage','阶段'],['lap','圈数']]){
-      if(prev[field]!==f[field]) changes.push(label+' '+prev[field]+' → '+f[field]);
+    if (prev.mode !== 'RUN' && f.mode === 'RUN' && !f.imu) {
+      compassBaseYaw = f.heading ?? f.yaw;
+      compassLatched = true;
     }
-    if(changes.length){
-      f.duration=(f.ms-phaseStart)>>>0;
-      phaseStart=f.ms;
+    if (prev.task !== f.task) changes.push(`T${prev.task}→T${f.task}`);
+    if (prev.stage !== f.stage) changes.push(`${stageLabel(prev.task, prev.stage)} → ${stageLabel(f.task, f.stage)}`);
+    if (prev.lap !== f.lap) changes.push(`圈数 ${prev.lap}→${f.lap}`);
+    if (changes.length) {
+      f.duration = (f.ms - phaseStart) >>> 0;
+      f.quality = summarizePhaseQuality(phaseFrames, prev);
+      phaseStart = f.ms;
+      phaseFrames = [f];
+    } else {
+      phaseFrames.push(f);
     }
   }
-  lastPhase=f;
-  if(!changes.length) return;
-  f.change=changes.join(' · ');
+  lastPhase = f;
+  if (!changes.length) return;
+  f.change = changes.join(' · ');
   events.unshift(f);
-  if(events.length>200) events.pop();
+  if (events.length > 200) events.pop();
   ++eventCount;
 }
 
-function showEvents(){
-  put('events',eventCount+' 条记录');
-  $('noHistory').hidden=events.length>0;
-  const entries=$('entries');
+function showEvents() {
+  put('events', eventCount + ' 条记录');
+  $('noHistory').hidden = events.length > 0;
+  const entries = $('entries');
   entries.replaceChildren();
-  for(const f of events){
-    const row=document.createElement('div');
-    row.className='entry';
-    const time=document.createElement('time'), description=document.createElement('span'), elapsed=document.createElement('b');
-    time.textContent=seconds(f.ms);
-    description.textContent=f.change;
-    elapsed.textContent=f.duration===null ? '—' : seconds(f.duration);
-    elapsed.title='上一阶段的观测耗时';
-    row.append(time,description,elapsed);
+  for (const f of events) {
+    const row = document.createElement('div');
+    row.className = 'entry';
+    const t = document.createElement('time'), desc = document.createElement('span'),
+          qual = document.createElement('span'), el = document.createElement('b');
+    t.textContent = seconds(f.ms);
+    desc.textContent = f.change;
+    qual.className = f.quality ? 'qual' : 'muted';
+    qual.textContent = f.quality || '';
+    el.textContent = f.duration === null ? '—' : seconds(f.duration);
+    row.append(t, desc, qual, el);
     entries.append(row);
   }
 }
 
-function renderFrame(f){
-  put('mode',f ? modes[f.mode] : '等待数据');
-  for(const key of ['task','stage','lap']) put(key,f?.[key] ?? '—');
-  put('time',f ? seconds(f.ms) : '—');
-  put('yaw',f && !f.imu ? f.yaw+'°' : '—');
-  put('imu',f ? ['IMU 正常','未检测到 IMU','IMU 配置异常'][f.imu] || 'IMU 异常 '+f.imu : 'IMU —');
-  $('imu').className='tag '+(!f ? '' : f.imu ? 'danger' : 'ok');
-  const angles=f && !f.imu && f.roll!==null;
-  for(const key of ['roll','pitch','heading']) put(key,angles ? f[key].toFixed(1)+'°' : '—');
-  $('level').classList.toggle('off',!angles);
-  $('horizon').setAttribute('transform',angles ? 'rotate('+(-f.roll)+' 40 40) translate(0 '+(f.pitch*.8)+')' : '');
-  renderUart(f);
-  for(const [side,speed,distance,duty] of [['left',f?.L,f?.xl,f?.pl],['right',f?.R,f?.xr,f?.pr]]){
-    put(side,speed ?? '—');
-    put(side+'X',distance?.toFixed(1) ?? '—');
-    put(side+'PWM',duty?.toFixed(1) ?? '—');
-    $(side+'Bar').style.width=(duty ?? 0)+'%';
+function setBiBar(el, pct, maxAbs = 100) {
+  if (pct === null || pct === undefined || Number.isNaN(pct)) {
+    el.style.width = '0%'; el.style.left = '50%'; return;
   }
-  const mask = f ? parseInt(f.gray,16) : null;
-  put('gray',f ? '0x'+f.gray : '—');
-  let dark=0;
-  Array.from($('bits').children).forEach((cell,i)=>{
-    const black=f && !(mask & (1<<i));
-    if(black) ++dark;
-    cell.className=!f ? '' : black ? 'black' : 'white';
-    cell.title='通道 '+i+(!f ? ' 暂无数据' : black ? ' 黑' : ' 白');
+  const ratio = clamp(pct / maxAbs, -1, 1) * 50;
+  el.classList.toggle('neg', ratio < 0);
+  if (ratio >= 0) { el.style.left = '50%'; el.style.width = ratio + '%'; }
+  else { el.style.left = (50 + ratio) + '%'; el.style.width = (-ratio) + '%'; }
+}
+
+function renderGrayRibbon(frames, activeIdx) {
+  const cv = $('ribbon');
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w || !h) return;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const darkTheme = document.documentElement.classList.contains('wall');
+  ctx.clearRect(0, 0, w, h);
+  if (!frames.length) return;
+
+  const slice = frames.slice(-140);
+  const offsetIdx = frames.length - slice.length;
+  const n = slice.length;
+  const rowH = h / 8;
+  const colW = w / Math.max(1, n);
+
+  /* 绘制 8 路通道网格线 */
+  ctx.strokeStyle = darkTheme ? '#ffffff14' : '#dfe8ec';
+  ctx.lineWidth = 1;
+  for (let r = 1; r < 8; ++r) {
+    ctx.beginPath(); ctx.moveTo(0, r * rowH); ctx.lineTo(w, r * rowH); ctx.stroke();
+  }
+
+  /* 绘制每一帧的黑线命中块 */
+  ctx.fillStyle = darkTheme ? '#62f3dcba' : '#183642d9';
+  for (let i = 0; i < n; ++i) {
+    const mask = slice[i].mask;
+    const x0 = i * colW;
+    if (mask === 255) {
+      ctx.fillStyle = darkTheme ? '#ff6b8136' : '#ffccd077';
+      ctx.fillRect(x0, 0, Math.ceil(colW), h);
+      ctx.fillStyle = darkTheme ? '#62f3dcba' : '#183642d9';
+      continue;
+    }
+    for (let ch = 0; ch < 8; ++ch) {
+      if (!(mask & (1 << ch))) {
+        ctx.fillRect(x0, ch * rowH + 0.8, Math.max(1.5, colW + 0.4), Math.max(1.5, rowH - 1.6));
+      }
+    }
+  }
+
+  /* 叠加连续等效偏差轨迹线 (-30 对应顶边 ch0，+30... 注意 bit0=+30 在第 0 行，bit7=-30 在第 7 行) */
+  ctx.beginPath();
+  ctx.strokeStyle = darkTheme ? '#ffb276' : '#d55b16';
+  ctx.lineWidth = 1.7;
+  slice.forEach((f, i) => {
+    const cx = (i + 0.5) * colW;
+    const cy = ((30 - clamp(f.grayErr, -30, 30)) / 60) * (h - 6) + 3;
+    if (!i) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
   });
-  $('grayCard').classList.toggle('lost',mask===255);
-  put('trackState',!f ? '等待数据' : mask===255 ? '丢线（全白）' : mask===0 ? '过线（全黑）' : '检测到黑线');
-  $('trackState').className='tag '+(!f ? '' : mask===255 ? 'danger' : mask===0 ? 'warn' : 'ok');
-  put('detected','黑线通道 '+(f ? dark : '—')+' / 8');
-  put('raw',f?.raw ?? '—');
-  put('sequence',f?.n ?? '—');
-  put('frameTitle',cursor!==null ? '历史帧' : pausedFrames ? '暂停帧' : '最近一帧');
+  ctx.stroke();
+
+  if (activeIdx !== null && activeIdx >= offsetIdx) {
+    const k = activeIdx - offsetIdx;
+    const cx = (k + 0.5) * colW;
+    ctx.strokeStyle = darkTheme ? '#ffffffcc' : '#155e94';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+  }
 }
 
-function refreshLink(){
-  const t=now();
-  while(arrivals.length && t-arrivals[0]>=1000) arrivals.shift();
-  put('rate',(connected ? arrivals.length : 0)+' Hz');
-  const age=lastValid===null ? null : Math.max(0,t-lastValid);
-  put('age',age===null ? '尚未接收' : 'LoRa 上次接收 '+(age/1000).toFixed(1)+' s 前');
-  const silence=t-(lastValid ?? openedAt);
-  const timeout=connected && silence>=TIMEOUT;
-  const message=problem || (timeout ? (lastValid===null ?
-    '等待首帧（已等待 '+(silence/1000).toFixed(1)+'s），请检查波特率和模块接线。' :
-    '信号中断（距上一帧 '+(silence/1000).toFixed(1)+'s）') : '');
-  $('alert').hidden=!message;
-  $('alert').classList.toggle('error',!!problem);
-  $('alert').querySelector('span').textContent=message;
-  $('link').className='flex '+(problem?'error':connected?'live':'');
-  put('link',problem?'连接异常':connected?'已连接':session?'连接中':'未连接');
-  if(pausedFrames) put('hint',connected ? '画面已暂停，后台继续接收和缓存。可在曲线上移动指针或用左右键查看历史帧。' : '已暂停回看。可在曲线上移动指针或用左右键查看历史帧。');
-  else if(!connected) put('hint',samples.length ? '保留最后一次接收的数据。可导出 CSV 或清空记录。' : '选择电脑端 LoRa 接收器对应的 COM 口。串口参数 '+$('baud').value+' bps，8N1。');
-  else if(lastValid===null) put('hint','串口已打开，等待有效状态帧。当前波特率 '+$('baud').value+' bps，8N1。');
-  else if(samples.at(-1)?.xl===null) put('hint','已接收旧版数据帧。更新小车固件后可显示位移和 PWM。');
-  else put('hint','接收器 '+$('baud').value+' bps · 8N1　分段位移随小车任务清零。');
+function diagnoseTracking(frames, latest) {
+  const el = $('verdict');
+  if (!frames.length || !latest) {
+    put('verdict', '等待接收遥测帧以自动判读转向环状态');
+    el.className = 'tag';
+    return;
+  }
+  const traceFrames = frames.filter(f => f.loop === 1 || (f.mode === 'RUN' && f.task >= 2 && (f.stage === 3 || f.stage === 5)));
+  const pool = traceFrames.length >= 6 ? traceFrames.slice(-80) : frames.filter(f => f.mode === 'RUN').slice(-80);
+  if (pool.length < 5) {
+    const msg = latest.grayHold
+      ? '待机观察：当前灰度全白（未压线），手推小车过黑线可预检 8 路探头与等效偏差'
+      : `待机预检：当前探头等效偏差 ${latest.grayErr >= 0 ? '+' : ''}${latest.grayErr.toFixed(1)}（长按板载 K1 可做场地白/黑校准）`;
+    put('verdict', msg);
+    el.className = 'tag blue';
+    return;
+  }
+
+  const isTrace = traceFrames.length >= 6;
+  let maxErr = 0, maxCmd = 0, maxAct = 0, maxP = 0, maxD = 0, sqErr = 0;
+  let crossings = 0, prevSign = 0, highCrossGz = 0, reverseD = 0, dSamples = 0, lostMid = 0;
+  let lagSum = 0, lagCnt = 0;
+
+  for (let i = 0; i < pool.length; ++i) {
+    const f = pool[i];
+    const e = (isTrace && !f.hasDiag) ? f.grayErr : f.ctrlErr;
+    const absE = Math.abs(e);
+    sqErr += e * e;
+    if (absE > maxErr) maxErr = absE;
+    const cmd = f.dVCmd !== null ? Math.abs(f.dVCmd) : Math.abs(f.dPWM) * 0.5;
+    const act = Math.abs(f.dV);
+    if (cmd > maxCmd) maxCmd = cmd;
+    if (act > maxAct) maxAct = act;
+    if (f.pOut !== null) {
+      const p2 = Math.abs(f.pOut * 2), d2 = Math.abs(f.dOut * 2);
+      if (p2 > maxP) maxP = p2;
+      if (d2 > maxD) maxD = d2;
+      if (i > 0 && d2 > 0.4) {
+        const prevE = (isTrace && !pool[i - 1].hasDiag) ? pool[i - 1].grayErr : pool[i - 1].ctrlErr;
+        if (absE < Math.abs(prevE) - 0.5) {
+          ++dSamples;
+          if (Math.sign(f.dOut) === Math.sign(f.pOut)) ++reverseD;
+        }
+      }
+    }
+    if (f.dVCmd !== null && Math.abs(f.dVCmd) >= 6) {
+      ++lagCnt;
+      lagSum += Math.abs(f.dV) / Math.abs(f.dVCmd);
+    }
+    if (isTrace && f.mask === 255 && i > 1 && i < pool.length - 3) ++lostMid;
+    const s = absE > 1.2 ? Math.sign(e) : 0;
+    if (s && prevSign && s !== prevSign) {
+      ++crossings;
+      if (Math.abs(f.gz) > 32) ++highCrossGz;
+    }
+    if (s) prevSign = s;
+  }
+
+  const rmse = Math.sqrt(sqErr / pool.length);
+  const trackRatio = lagCnt ? (lagSum / lagCnt) : 1;
+
+  if (isTrace && lostMid >= 3) {
+    put('verdict', `诊断：弯道中途出现 ${lostMid} 帧短暂全白丢线 → 优先检查探头离地高度或长按 K1 重做黑白校准`);
+    el.className = 'tag warn';
+  } else if (dSamples >= 3 && reverseD / dSamples > 0.65) {
+    put('verdict', '诊断：回中过程 D 项与 P 项同向助推 → 请检查转向环 Kd 或微分极性是否反号');
+    el.className = 'tag danger';
+  } else if (maxErr >= (isTrace ? 5 : 6) && maxCmd < 3.6 && maxAct < 3.6) {
+    put('verdict', `诊断：最大偏差达 ${maxErr.toFixed(1)} 但差速指令仅 ${maxCmd.toFixed(1)} cm/s（低于死区）→ 实锤外环 Kp 过小`);
+    el.className = 'tag warn';
+  } else if (lagCnt >= 3 && maxCmd >= 7.5 && trackRatio < 0.48) {
+    put('verdict', `诊断：外环目标差速已给到 ${maxCmd.toFixed(1)} cm/s，但实测差速仅跟上 ${Math.round(trackRatio * 100)}% → 速度内环偏软、死区或打滑（非转向 Kp 小）`);
+    el.className = 'tag danger';
+  } else if (crossings >= 3 && (highCrossGz >= 2 || (maxP > 4 && maxD < maxP * 0.16))) {
+    put('verdict', `诊断：过零往复画龙 ${crossings} 次且回中阻尼不足（D/P=${maxP ? Math.round(maxD / maxP * 100) : 0}%）→ 建议增大 Kd 或引入陀螺仪 ωz 阻尼`);
+    el.className = 'tag warn';
+  } else {
+    put('verdict', `${isTrace ? '巡线' : '航向'}跟踪正常 · 当前窗口 RMSE ${rmse.toFixed(1)}${isTrace ? '' : '°'} · 差速峰值 ${maxAct.toFixed(1)} cm/s`);
+    el.className = 'tag ok';
+  }
 }
 
-function updateControls(){
-  $('pause').disabled=!samples.length;
-  $('clear').disabled=!received && !errors;
-  $('save').disabled=!samples.length;
-  $('save').querySelector('span').textContent='导出 CSV ('+samples.length+')';
-  put('count',received);
-  put('bad',errors);
-  $('bad').classList.toggle('nonzero',errors>0);
+function renderFrame(f) {
+  put('mode', f ? modes[f.mode] : '等待数据');
+  const loopNames = ['外环 待机', '巡线环 SelfTurn', '航向环 YawHold'];
+  const loopCls = ['', 'ok', 'blue'];
+  put('loopBadge', f ? loopNames[f.loop] || '外环 —' : '外环 —');
+  $('loopBadge').className = 'tag ' + (f ? loopCls[f.loop] || '' : '');
+
+  put('task', f ? 'T' + f.task : '—');
+  put('stage', f ? stageLabel(f.task, f.stage) : '—');
+  put('lap', f?.lap ?? '—');
+  put('time', f ? seconds(f.ms) : '—');
+  put('yaw', f && !f.imu ? f.yaw + '°' : '—');
+
+  put('imu', f ? ['IMU 正常', '未检测到 IMU', 'IMU 配置异常'][f.imu] || ('IMU 异常 ' + f.imu) : 'IMU —');
+  $('imu').className = 'tag ' + (!f ? '' : f.imu ? 'danger' : 'ok');
+
+  const anglesOk = f && !f.imu && f.roll !== null;
+  put('heading', anglesOk ? f.heading.toFixed(1) + '°' : '—');
+  put('gyroZ', f && !f.imu ? (f.gz >= 0 ? '+' : '') + f.gz.toFixed(1) + '°/s' : '—');
+  put('roll', anglesOk ? f.roll.toFixed(1) + '°' : '—');
+  put('pitch', anglesOk ? f.pitch.toFixed(1) + '°' : '—');
+
+  $('compass').classList.toggle('off', !anglesOk);
+  if (anglesOk) {
+    const relYaw = (compassLatched ? (f.heading - compassBaseYaw) : f.heading);
+    $('carNeedle').setAttribute('transform', `rotate(${relYaw.toFixed(1)} 40 40)`);
+  } else {
+    $('carNeedle').removeAttribute('transform');
+  }
+
+  renderUart(f);
+
+  const fmtSpd = v => v === null || v === undefined ? '—' : (f?.hasDiag ? v.toFixed(1) : String(Math.round(v)));
+  put('left', fmtSpd(f?.L));
+  put('right', fmtSpd(f?.R));
+  put('leftTarget', f?.tL !== null && f?.tL !== undefined ? `目标 ${f.tL.toFixed(1)} cm/s` : '目标 — cm/s');
+  put('rightTarget', f?.tR !== null && f?.tR !== undefined ? `目标 ${f.tR.toFixed(1)} cm/s` : '目标 — cm/s');
+  put('leftX', f?.xl?.toFixed(1) ?? '—');
+  put('rightX', f?.xr?.toFixed(1) ?? '—');
+  put('wheelDiff', f ? `实测差速 ${f.dV >= 0 ? '+' : ''}${f.dV.toFixed(1)} cm/s` : '实测差速 — cm/s');
+  put('leftPWM', f?.pl !== null && f?.pl !== undefined ? f.pl.toFixed(1) : '—');
+  put('rightPWM', f?.pr !== null && f?.pr !== undefined ? f.pr.toFixed(1) : '—');
+  setBiBar($('leftBar'), f?.pl ?? null, 100);
+  setBiBar($('rightBar'), f?.pr ?? null, 100);
+
+  /* P/D 拆解与差速条（满量程参考 ±20 cm/s，死区虚线 ±3 cm/s = 15% 宽度） */
+  const p2 = f?.pOut !== null && f?.pOut !== undefined ? f.pOut * 2 : null;
+  const d2 = f?.dOut !== null && f?.dOut !== undefined ? f.dOut * 2 : null;
+  put('pVal', p2 !== null ? `${p2 >= 0 ? '+' : ''}${p2.toFixed(1)} cm/s` : '需新版固件 D=');
+  put('dVal', d2 !== null ? `${d2 >= 0 ? '+' : ''}${d2.toFixed(1)} cm/s` : '需新版固件 D=');
+  put('dvVal', f ? `${f.dV >= 0 ? '+' : ''}${f.dV.toFixed(1)}` + (f.dVCmd !== null ? ` / ${f.dVCmd >= 0 ? '+' : ''}${f.dVCmd.toFixed(1)} cm/s` : ' cm/s') : '—');
+  setBiBar($('pBar'), p2, 20);
+  setBiBar($('dBar'), d2, 20);
+  setBiBar($('dvBar'), f?.dV ?? null, 20);
+
+  const mask = f ? f.mask : null;
+  put('gray', f ? '0x' + f.gray : '—');
+  Array.from($('bits').children).forEach((cell, i) => {
+    const black = f && !(mask & (1 << i));
+    cell.className = !f ? '' : black ? 'black' : 'white';
+    cell.title = `bit${i} (权重 ${GRAY_WEIGHTS[i] > 0 ? '+' : ''}${GRAY_WEIGHTS[i]})：${!f ? '无数据' : black ? '黑线' : '白底'}`;
+  });
+  $('grayCard').classList.toggle('lost', mask === 255);
+  put('trackState', !f ? '等待数据' : mask === 255 ? '全白（丢线保持）' : mask === 0 ? '全黑（过交叉线）' : '锁定黑线');
+  $('trackState').className = 'tag ' + (!f ? '' : mask === 255 ? 'danger' : mask === 0 ? 'warn' : 'ok');
+  put('detected', '黑线通道 ' + (f ? f.dark : '—') + ' / 8');
+
+  if (f) {
+    /* bit0(+30) 在左侧 0%，bit7(-30) 在右侧 100% */
+    const posPct = ((30 - clamp(f.grayErr, -30, 30)) / 60) * 100;
+    $('errPin').style.left = posPct.toFixed(1) + '%';
+    $('errPin').classList.toggle('hold', f.grayHold);
+    put('errText', `${f.grayHold ? '保持 ' : ''}${f.grayErr >= 0 ? '+' : ''}${f.grayErr.toFixed(1)}`);
+  } else {
+    $('errPin').style.left = '50%';
+    put('errText', '—');
+  }
+
+  put('raw', f?.raw ?? '—');
+  put('sequence', f?.n ?? '—');
+  put('frameTitle', cursor !== null ? `历史回放帧 #${f?.n ?? ''}` : pausedFrames ? '暂停锁定帧' : '最近一帧');
+
+  const frames = view();
+  renderGrayRibbon(frames, cursor);
+  diagnoseTracking(frames, f);
+}
+
+function refreshLink() {
+  const t = now();
+  while (arrivals.length && t - arrivals[0] >= 1000) arrivals.shift();
+  put('rate', (connected ? arrivals.length : 0) + ' Hz');
+  const age = lastValid === null ? null : Math.max(0, t - lastValid);
+  put('age', age === null ? '尚未接收' : '距上帧 ' + (age / 1000).toFixed(1) + ' s');
+
+  const silence = t - (lastValid ?? openedAt);
+  const timeout = connected && silence >= TIMEOUT;
+  const link = $('link'), hint = $('linkHint');
+
+  if (problem) {
+    link.className = 'flex error';
+    put('link', '连接异常');
+    hint.className = 'err';
+    put('linkHint', problem);
+  } else if (!connected) {
+    link.className = 'flex';
+    put('link', session ? '连接中…' : '未连接');
+    hint.className = '';
+    put('linkHint', samples.length ? '串口已断开，当前保留历史缓存供回放或导出 CSV' : `请选择电脑端 LoRa 接收器 COM 口（${$('baud').value} bps，8N1）`);
+  } else if (lastValid === null) {
+    link.className = 'flex wait';
+    put('link', '等待首帧');
+    hint.className = timeout ? 'warn' : '';
+    put('linkHint', timeout ? `串口已打开 ${(silence / 1000).toFixed(1)}s 未收到有效帧，请核对波特率、小车供电与模块信道` : '串口已打开，正在等待车端 LoRa 状态帧…');
+  } else if (timeout) {
+    link.className = 'flex stale';
+    put('link', '信号超时');
+    hint.className = 'warn';
+    put('linkHint', `无线信号已中断 ${(silence / 1000).toFixed(1)}s（小车可能断电、进入校准阻塞或超出通信距离）`);
+  } else {
+    link.className = 'flex live';
+    put('link', '通信正常');
+    hint.className = '';
+    put('linkHint', pausedFrames
+      ? '画面已暂停锁定（后台继续收帧缓存），移动鼠标或按 ← → 逐帧联动检查'
+      : `无线透传正常 · ${$('baud').value} bps · ${samples.at(-1)?.hasDiag ? 'D= 高精度诊断已激活' : '兼容基础协议模式'}`);
+  }
+}
+
+function updateControls() {
+  $('pause').disabled = !samples.length;
+  $('clear').disabled = !received && !errors;
+  $('save').disabled = !samples.length;
+  $('queryCfg').disabled = !connected;
+  $('sendCfg').disabled = !connected;
+  $('save').querySelector('span').textContent = '导出 CSV (' + samples.length + ')';
+  put('count', received);
+  put('bad', errors);
+  put('lostPkg', lostPackets);
+  $('bad').classList.toggle('nonzero', errors > 0);
+  $('lostPkg').classList.toggle('nonzero', lostPackets > 0);
   refreshLink();
 }
 
-function ingest(chunk){
-  const lines=(pending+chunk).split('\n');
-  pending=lines.pop().slice(-256);
-  let appended=false;
-  const before=eventCount;
-  for(const part of lines){
-    const line=part.replace(/\r$/,'');
-    if(!line) continue;
-    const f=parseFrame(line);
-    if(!f){ ++errors; continue; }
-    lastValid=now();
+function ingest(chunk) {
+  const lines = (pending + chunk).split('\n');
+  pending = lines.pop().slice(-260);
+  let appended = false;
+  const before = eventCount;
+  for (const part of lines) {
+    const line = part.replace(/\r$/, '');
+    if (!line) continue;
+    const f = parseFrame(line);
+    if (!f) { ++errors; continue; }
+    if (lastSeq !== null) {
+      const diff = (f.n - lastSeq) & 0xFFFF;
+      if (diff > 1 && diff < 500) lostPackets += (diff - 1);
+    }
+    lastSeq = f.n;
+    lastValid = now();
     arrivals.push(lastValid);
+    if (f.gains) handleGainsSync(f.gains);
     trackPhase(f);
-    if(f.change==='小车计时重置') uartPart=uartComplete=null;
+    if (f.change === '小车上电重置') { uartPart = uartComplete = null; lostPackets = 0; }
     readUart(f);
     samples.push(f);
     ++received;
-    appended=true;
+    appended = true;
   }
-  if(samples.length>CAPACITY) samples.splice(0,samples.length-CAPACITY);
-  if(!pausedFrames && appended){
+  if (samples.length > CAPACITY) samples.splice(0, samples.length - CAPACITY);
+  if (!pausedFrames && appended) {
     renderFrame(samples.at(-1));
-    if(before!==eventCount) showEvents();
+    if (before !== eventCount) showEvents();
     plot();
   }
   updateControls();
 }
 
-// 暂停使用最近 100 帧的独立快照，实时缓冲区滚动时也不会移动选中点。
-const canvas=$('plot');
-const bounds={left:48,right:12};
-const wallpaper=$('wallpaper');
-const themeKey='car-monitor.wallpaper';
-function setWallpaper(enabled){
-  document.documentElement.classList.toggle('wall',enabled);
-  $('theme').setAttribute('aria-pressed',String(enabled));
-  $('theme').title=enabled ? '关闭动态壁纸，切换到浅色背景' : '使用 VS Code 动态壁纸';
-  wallpaper.hidden=!enabled;
-  if(enabled) wallpaper.src='assets/vscode-background.gif';
-  else wallpaper.removeAttribute('src');
-  plot();
-}
-wallpaper.onerror=()=>{
-  setWallpaper(false);
-  $('theme').title='无法读取 tools/assets/vscode-background.gif，点击重试';
-};
-$('theme').onclick=()=>{
-  const enabled=wallpaper.hidden;
-  setWallpaper(enabled);
-  try{localStorage.setItem(themeKey,String(enabled));}catch{}
-};
+/* 图表绘制：支持「左右轮速趋势」与「上下双联循迹因果诊断」 */
+const canvas = $('plot');
+const bounds = {left: 46, right: 14};
 
-function plot(){
-  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio || 1;
-  if(!w || !h) return;
-  canvas.width=Math.round(w*dpr);
-  canvas.height=Math.round(h*dpr);
-  const ctx=canvas.getContext('2d');
-  const colors=getComputedStyle(canvas);
-  const colorOf=name=>colors.getPropertyValue('--'+name).trim();
-  ctx.scale(dpr,dpr);
-  const frames=view(), count=frames.length, tip=$('tooltip');
-  const peak=Math.max(0,...frames.map(f=>Math.max(Math.abs(f.L),Math.abs(f.R))));
-  const step=peak>100?25:peak>25?10:5;
-  const max=autoRange && count ? Math.max(5,Math.ceil(peak*1.1/step)*step) : 60;
-  const {left,right}=bounds, top=11,bottom=h-27, width=w-left-right;
-  const x=i=>left+width*i/Math.max(1,count-1);
-  const y=v=>top+(bottom-top)*(1-v/max)/2;
-  $('emptyPlot').hidden=!!count;
-  tip.hidden=true;
-  ctx.font='12px Consolas, monospace';
-  ctx.textAlign='right'; ctx.fillStyle=colorOf('sub');
-  for(const v of [max,max/2,0,-max/2,-max]){
-    ctx.fillText(v,left-9,y(v)+4);
-    ctx.strokeStyle=colorOf(v?'grid':'axis');
-    ctx.setLineDash(v?[4,4]:[]);
-    ctx.beginPath();ctx.moveTo(left,y(v));ctx.lineTo(w-right,y(v));ctx.stroke();
+function updateLegend() {
+  const box = $('chartLegend');
+  if (chartMode === 'speed') {
+    box.innerHTML = '<i style="background:var(--teal)"></i>左轮实测 <i style="background:var(--orange)"></i>右轮实测 <i class="dash" style="color:var(--sub)"></i>目标轮速';
+  } else {
+    box.innerHTML = '<i style="background:var(--red)"></i>巡线/航向偏差 <i style="background:#3b82f6"></i>角速度ωz(÷5) · 下栏：<i style="background:var(--orange)"></i>实测差速ΔV <i class="dash" style="color:var(--teal)"></i>目标差速';
   }
-  ctx.setLineDash([]);
-  put('range',(count ? count+' 帧' : '最近 100 帧')+' · cm/s'+(peak>max?' · 波形超出量程':''));
-  if(!count) return;
-  const ticks=Math.min(count,Math.max(2,Math.floor(width/90)));
-  for(let i=0;i<ticks;i++){
-    const k=Math.round(i*(count-1)/Math.max(1,ticks-1));
-    ctx.textAlign=i===0?'left':i===ticks-1?'right':'center';
-    ctx.fillText(seconds(frames[k].ms),x(k),h-4);
+}
+
+function drawStageBands(ctx, frames, x, top, bottom, darkTheme) {
+  let segStart = null;
+  for (let i = 0; i < frames.length; ++i) {
+    const isTrace = frames[i].loop === 1 || (frames[i].task >= 2 && (frames[i].stage === 3 || frames[i].stage === 5));
+    if (isTrace && segStart === null) segStart = i;
+    if ((!isTrace || i === frames.length - 1) && segStart !== null) {
+      const endIdx = isTrace ? i : i - 1;
+      const x0 = x(segStart), x1 = x(endIdx);
+      ctx.fillStyle = darkTheme ? '#62f3dc12' : '#007d710d';
+      ctx.fillRect(x0, top, Math.max(2, x1 - x0), bottom - top);
+      segStart = null;
+    }
+    if (i > 0 && (frames[i].stage !== frames[i - 1].stage || frames[i].task !== frames[i - 1].task)) {
+      ctx.save();
+      ctx.strokeStyle = darkTheme ? '#ffd48566' : '#9a570055';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(x(i), top); ctx.lineTo(x(i), bottom); ctx.stroke();
+      ctx.restore();
+    }
   }
-  const selected=cursor ?? count-1;
-  ctx.save();
-  ctx.beginPath();ctx.rect(left-5,top-3,width+10,bottom-top+6);ctx.clip();
-  const lines=[['L',colorOf('teal')],['R',colorOf('orange')]];
-  for(const [key,color] of lines){
-    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.lineJoin='round';
-    frames.forEach((f,i)=>{
-      if(!i || ((f.ms-frames[i-1].ms)>>>0)>TIMEOUT) ctx.moveTo(x(i),y(f[key]));
-      else ctx.lineTo(x(i),y(f[key]));
+}
+
+function plot() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w || !h) return;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  const styles = getComputedStyle(document.documentElement);
+  const colorOf = name => styles.getPropertyValue('--' + name).trim();
+  const darkTheme = document.documentElement.classList.contains('wall');
+  ctx.scale(dpr, dpr);
+
+  const frames = view(), count = frames.length, tip = $('tooltip');
+  const {left, right} = bounds, top = 10, bottom = h - 22, width = w - left - right;
+  const x = i => left + width * i / Math.max(1, count - 1);
+  $('emptyPlot').hidden = !!count;
+  tip.hidden = true;
+  ctx.font = '11px Consolas, monospace';
+
+  if (chartMode === 'speed') {
+    const peak = Math.max(5, ...frames.map(f => Math.max(Math.abs(f.L), Math.abs(f.R), Math.abs(f.tL ?? 0), Math.abs(f.tR ?? 0))));
+    const step = peak > 100 ? 25 : peak > 25 ? 10 : 5;
+    const max = autoRange && count ? Math.max(10, Math.ceil(peak * 1.12 / step) * step) : 60;
+    const y = v => top + (bottom - top) * (1 - v / max) / 2;
+
+    if (count) drawStageBands(ctx, frames, x, top, bottom, darkTheme);
+    ctx.textAlign = 'right'; ctx.fillStyle = colorOf('sub');
+    for (const v of [max, max / 2, 0, -max / 2, -max]) {
+      ctx.fillText(v, left - 7, y(v) + 3.5);
+      ctx.strokeStyle = colorOf(v ? 'grid' : 'axis');
+      ctx.setLineDash(v ? [4, 4] : []);
+      ctx.beginPath(); ctx.moveTo(left, y(v)); ctx.lineTo(w - right, y(v)); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    put('range', `${count || winSize} 帧窗口 · 轮速量程 ±${max} cm/s（绿底色带为弯道巡线段）`);
+    if (!count) return;
+
+    drawTimeTicks(ctx, frames, x, width, h, colorOf('sub'));
+    ctx.save();
+    ctx.beginPath(); ctx.rect(left - 3, top - 2, width + 6, bottom - top + 4); ctx.clip();
+
+    /* 目标轮速虚线 */
+    if (frames.some(f => f.tL !== null)) {
+      drawCurve(ctx, frames, x, y, f => f.tL, colorOf('teal'), 1.3, [4, 3]);
+      drawCurve(ctx, frames, x, y, f => f.tR, colorOf('orange'), 1.3, [4, 3]);
+    }
+    drawCurve(ctx, frames, x, y, f => f.L, colorOf('teal'), 2.2);
+    drawCurve(ctx, frames, x, y, f => f.R, colorOf('orange'), 2.2);
+
+    const sel = cursor ?? (count - 1);
+    drawDot(ctx, x(sel), y(clamp(frames[sel].L, -max, max)), colorOf('teal'));
+    drawDot(ctx, x(sel), y(clamp(frames[sel].R, -max, max)), colorOf('orange'));
+    ctx.restore();
+  } else {
+    /* 上下双联循迹因果图：上栏 偏差 err + ωz/5，下栏 目标差速 vs 实测差速 */
+    const gapMid = 12;
+    const mid = Math.round(top + (bottom - top - gapMid) * 0.48);
+    const top2 = mid + gapMid;
+
+    const peakErr = Math.max(6, ...frames.map(f => Math.max(Math.abs(f.ctrlErr), Math.abs(f.gz) / 5)));
+    const maxE = autoRange && count ? Math.max(10, Math.ceil(peakErr * 1.15 / 5) * 5) : 30;
+    const y1 = v => top + (mid - top) * (1 - v / maxE) / 2;
+
+    const peakDv = Math.max(4, ...frames.map(f => Math.max(Math.abs(f.dV), Math.abs(f.dVCmd ?? 0))));
+    const maxD = autoRange && count ? Math.max(8, Math.ceil(peakDv * 1.15 / 4) * 4) : 30;
+    const y2 = v => top2 + (bottom - top2) * (1 - v / maxD) / 2;
+
+    if (count) {
+      drawStageBands(ctx, frames, x, top, mid, darkTheme);
+      drawStageBands(ctx, frames, x, top2, bottom, darkTheme);
+    }
+
+    /* 上栏安全带与网格 */
+    ctx.fillStyle = darkTheme ? '#62f3dc14' : '#007d7110';
+    ctx.fillRect(left, y1(2.5), width, y1(-2.5) - y1(2.5));
+
+    ctx.textAlign = 'right'; ctx.fillStyle = colorOf('sub');
+    for (const v of [maxE, 0, -maxE]) {
+      ctx.fillText(v, left - 7, y1(v) + 3.5);
+      ctx.strokeStyle = colorOf(v ? 'grid' : 'axis');
+      ctx.setLineDash(v ? [4, 4] : []);
+      ctx.beginPath(); ctx.moveTo(left, y1(v)); ctx.lineTo(w - right, y1(v)); ctx.stroke();
+    }
+    for (const v of [maxD, 0, -maxD]) {
+      ctx.fillText(v, left - 7, y2(v) + 3.5);
+      ctx.strokeStyle = colorOf(v ? 'grid' : 'axis');
+      ctx.setLineDash(v ? [4, 4] : []);
+      ctx.beginPath(); ctx.moveTo(left, y2(v)); ctx.lineTo(w - right, y2(v)); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.textAlign = 'left';
+    ctx.fillText('上: 偏差 / 角速度(÷5)', left + 4, top + 11);
+    ctx.fillText('下: 差速 ΔV (cm/s)', left + 4, top2 + 11);
+
+    put('range', `${count || winSize} 帧 · 偏差量程 ±${maxE} / 差速量程 ±${maxD} cm/s（绿底色带为弯道巡线段）`);
+    if (!count) return;
+
+    drawTimeTicks(ctx, frames, x, width, h, colorOf('sub'));
+
+    /* 上栏曲线 */
+    ctx.save();
+    ctx.beginPath(); ctx.rect(left - 2, top - 2, width + 4, mid - top + 4); ctx.clip();
+    drawCurve(ctx, frames, x, y1, f => f.gz / 5, '#3b82f6', 1.5);
+    drawCurve(ctx, frames, x, y1, f => f.ctrlErr, colorOf('red'), 2.1);
+    /* 标出全白丢线帧 */
+    ctx.fillStyle = colorOf('amber');
+    frames.forEach((f, i) => {
+      if (f.mask === 255 && f.loop === 1) {
+        ctx.beginPath(); ctx.arc(x(i), y1(clamp(f.ctrlErr, -maxE, maxE)), 2.6, 0, Math.PI * 2); ctx.fill();
+      }
     });
-    ctx.stroke();
+    ctx.restore();
+
+    /* 下栏曲线 */
+    ctx.save();
+    ctx.beginPath(); ctx.rect(left - 2, top2 - 2, width + 4, bottom - top2 + 4); ctx.clip();
+    if (frames.some(f => f.dVCmd !== null)) {
+      drawCurve(ctx, frames, x, y2, f => f.dVCmd, colorOf('teal'), 1.7, [5, 3]);
+    } else {
+      drawCurve(ctx, frames, x, y2, f => f.dPWM * 0.4, colorOf('teal'), 1.4, [4, 3]);
+    }
+    drawCurve(ctx, frames, x, y2, f => f.dV, colorOf('orange'), 2.2);
+    ctx.restore();
   }
-  if(cursor!==null){
-    ctx.beginPath();ctx.moveTo(x(cursor),top);ctx.lineTo(x(cursor),bottom);
-    ctx.lineWidth=1;ctx.strokeStyle=colorOf('sub');ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
-    const f=frames[cursor];
-    tip.textContent='帧 '+f.n+'  ·  '+seconds(f.ms)+'\n左轮 '+f.L+' cm/s\n右轮 '+f.R+' cm/s';
-    tip.hidden=false;
-    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth, x(cursor)>w/2 ? x(cursor)-tip.offsetWidth-12 : x(cursor)+12))+'px';
+
+  /* 暂停游标与悬浮详情框 */
+  if (cursor !== null && frames[cursor]) {
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(x(cursor), top); ctx.lineTo(x(cursor), bottom);
+    ctx.lineWidth = 1.2; ctx.strokeStyle = colorOf('sub'); ctx.setLineDash([4, 3]); ctx.stroke();
+    ctx.restore();
+    const f = frames[cursor];
+    const lines = [
+      `帧 #${f.n} · ${seconds(f.ms)} · ${stageLabel(f.task, f.stage)}`,
+      `左/右轮速: ${f.L.toFixed(1)} / ${f.R.toFixed(1)} cm/s`,
+      `实测差速: ${f.dV >= 0 ? '+' : ''}${f.dV.toFixed(1)}` + (f.dVCmd !== null ? ` (目标 ${f.dVCmd >= 0 ? '+' : ''}${f.dVCmd.toFixed(1)}) cm/s` : ' cm/s'),
+      `控制偏差: ${f.ctrlErr >= 0 ? '+' : ''}${f.ctrlErr.toFixed(1)} · 灰度 0x${f.gray}`,
+      `角速度ωz: ${f.gz >= 0 ? '+' : ''}${f.gz.toFixed(1)} °/s`
+    ];
+    if (f.pOut !== null) lines.push(`2·P / 2·D: ${(f.pOut * 2).toFixed(1)} / ${(f.dOut * 2).toFixed(1)} cm/s`);
+    tip.textContent = lines.join('\n');
+    tip.hidden = false;
+    const cx = x(cursor);
+    tip.style.left = clamp(cx > w * 0.52 ? cx - tip.offsetWidth - 12 : cx + 12, 4, Math.max(4, w - tip.offsetWidth - 4)) + 'px';
   }
-  for(const [key,color] of lines){
-    ctx.fillStyle=color;ctx.beginPath();
-    ctx.arc(x(selected),y(Math.max(-max,Math.min(max,frames[selected][key]))),3.8,0,Math.PI*2);
-    ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle='white';ctx.stroke();
+}
+
+function drawTimeTicks(ctx, frames, x, width, h, color) {
+  ctx.fillStyle = color;
+  const count = frames.length;
+  const ticks = Math.min(count, Math.max(2, Math.floor(width / 95)));
+  for (let i = 0; i < ticks; ++i) {
+    const k = Math.round(i * (count - 1) / Math.max(1, ticks - 1));
+    ctx.textAlign = i === 0 ? 'left' : i === ticks - 1 ? 'right' : 'center';
+    ctx.fillText(seconds(frames[k].ms), x(k), h - 5);
   }
+}
+
+function drawCurve(ctx, frames, x, y, getter, color, lw, dash = []) {
+  ctx.save();
+  ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.setLineDash(dash);
+  let started = false;
+  frames.forEach((f, i) => {
+    const v = getter(f);
+    if (v === null || v === undefined || Number.isNaN(v)) { started = false; return; }
+    if (!started || (i > 0 && ((f.ms - frames[i - 1].ms) >>> 0) > TIMEOUT * 2)) {
+      ctx.moveTo(x(i), y(v)); started = true;
+    } else {
+      ctx.lineTo(x(i), y(v));
+    }
+  });
+  ctx.stroke();
   ctx.restore();
 }
 
-function selectFrame(index){
-  if(!pausedFrames || cursor===index) return;
-  cursor=index;
+function drawDot(ctx, cx, cy, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(cx, cy, 3.6, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 1.3; ctx.strokeStyle = '#fff'; ctx.stroke();
+}
+
+/* 悬停与键盘逐帧回放 */
+function selectFrame(index) {
+  if (!pausedFrames || cursor === index) return;
+  cursor = index;
   renderFrame(current());
   plot();
 }
-function point(e){
-  if(!pausedFrames) return;
-  const rect=canvas.getBoundingClientRect();
-  const fraction=(e.clientX-rect.left-bounds.left)/(rect.width-bounds.left-bounds.right);
-  selectFrame(Math.round(Math.min(1,Math.max(0,fraction))*(pausedFrames.length-1)));
+function point(e) {
+  if (!pausedFrames || !pausedFrames.length) return;
+  const rect = canvas.getBoundingClientRect();
+  const frac = (e.clientX - rect.left - bounds.left) / Math.max(1, rect.width - bounds.left - bounds.right);
+  selectFrame(Math.round(clamp(frac, 0, 1) * (pausedFrames.length - 1)));
 }
-canvas.onpointermove=canvas.onpointerdown=point;
-canvas.onpointerleave=e=>{if(e.pointerType!=='touch') selectFrame(null);};
-canvas.onkeydown=e=>{
-  if(!pausedFrames) return;
-  if(e.key==='Escape'){ selectFrame(null); return; }
-  if(!['ArrowLeft','ArrowRight'].includes(e.key)) return;
-  e.preventDefault();
-  const last=pausedFrames.length-1;
-  selectFrame(Math.max(0,Math.min(last,(cursor ?? last)+(e.key==='ArrowLeft'?-1:1))));
-};
-for(const id of ['auto','fixed']){
-  $(id).onclick=()=>{
-    autoRange=id==='auto';
-    $('auto').setAttribute('aria-pressed',String(autoRange));
-    $('fixed').setAttribute('aria-pressed',String(!autoRange));
+canvas.onpointermove = canvas.onpointerdown = point;
+canvas.onpointerleave = e => { if (e.pointerType !== 'touch') selectFrame(null); };
+
+window.addEventListener('keydown', e => {
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (e.code === 'Space' && samples.length) {
+    e.preventDefault();
+    setPaused(!pausedFrames);
+    return;
+  }
+  if (!pausedFrames || !pausedFrames.length) return;
+  if (e.key === 'Escape') { selectFrame(null); return; }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const last = pausedFrames.length - 1;
+    selectFrame(clamp((cursor ?? last) + (e.key === 'ArrowLeft' ? -1 : 1), 0, last));
+  }
+});
+
+/* 视图、窗口与量程切换 */
+for (const [id, mode] of [['viewDiag', 'diag'], ['viewSpeed', 'speed']]) {
+  $(id).onclick = () => {
+    chartMode = mode;
+    $('viewDiag').setAttribute('aria-pressed', String(mode === 'diag'));
+    $('viewSpeed').setAttribute('aria-pressed', String(mode === 'speed'));
+    updateLegend();
     plot();
   };
 }
-function setPaused(value){
-  pausedFrames=value ? samples.slice(-WINDOW) : null;
-  cursor=null;
-  $('paused').hidden=!value;
-  $('pause').setAttribute('aria-pressed',String(value));
-  $('pause').querySelector('use').setAttribute('href',value?'#playIcon':'#pauseIcon');
-  $('pause').querySelector('span').textContent=value?'继续':'暂停';
-  canvas.classList.toggle('frozen',value);
-  put('plotHelp',value?'移动指针或按 ← → 回看':'暂停后可悬停查看历史帧');
-  renderFrame(current());
-  showEvents();plot();updateControls();
+document.querySelectorAll('[data-win]').forEach(btn => {
+  btn.onclick = () => {
+    winSize = Number(btn.dataset.win);
+    document.querySelectorAll('[data-win]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    if (pausedFrames) {
+      pausedFrames = samples.slice(-winSize);
+      cursor = null;
+    }
+    renderFrame(current());
+    plot();
+  };
+});
+for (const id of ['auto', 'fixed']) {
+  $(id).onclick = () => {
+    autoRange = id === 'auto';
+    $('auto').setAttribute('aria-pressed', String(autoRange));
+    $('fixed').setAttribute('aria-pressed', String(!autoRange));
+    plot();
+  };
 }
-$('pause').onclick=()=>setPaused(!pausedFrames);
-$('clear').onclick=()=>{
-  samples.length=arrivals.length=events.length=0;
-  received=errors=eventCount=0;
-  pending='';lastValid=phaseStart=lastPhase=null;
-  uartPart=uartComplete=null;
-  openedAt=now();
+
+$('compass').onclick = () => {
+  const f = current();
+  if (f && !f.imu && f.heading !== null) {
+    compassBaseYaw = f.heading;
+    compassLatched = true;
+    renderFrame(f);
+  }
+};
+
+function setPaused(value) {
+  pausedFrames = value ? samples.slice(-winSize) : null;
+  cursor = null;
+  $('paused').hidden = !value;
+  $('pause').setAttribute('aria-pressed', String(value));
+  $('pause').querySelector('use').setAttribute('href', value ? '#playIcon' : '#pauseIcon');
+  $('pause').querySelector('span').textContent = value ? '继续' : '暂停';
+  canvas.classList.toggle('frozen', value);
+  renderFrame(current());
+  showEvents();
+  plot();
+  updateControls();
+}
+$('pause').onclick = () => setPaused(!pausedFrames);
+
+$('clear').onclick = () => {
+  samples.length = arrivals.length = events.length = phaseFrames.length = 0;
+  received = errors = lostPackets = eventCount = 0;
+  lastSeq = null; pending = ''; lastValid = phaseStart = lastPhase = null;
+  uartPart = uartComplete = null; lastGrayHold = 0;
+  openedAt = now();
   setPaused(false);
 };
 
-$('save').onclick=()=>{
-  if(!samples.length) return;
-  const rows=['pc_time_utc,seq,uptime_ms,task,stage,lap,mode,left_cm_s,right_cm_s,yaw_deg,gray_hex,imu_status,left_cm,right_cm,left_pwm_pct,right_pwm_pct,transition,previous_phase_s,roll_deg,pitch_deg,heading_deg,uart_0_seq,uart_0_ms,uart_0_hex'];
-  for(const f of samples){
-    rows.push([f.pc,f.n,f.ms,f.task,f.stage,f.lap,f.mode,f.L,f.R,f.yaw,f.gray,f.imu,f.xl,f.xr,f.pl,f.pr,
-      f.change,f.duration===null?'':(f.duration/1000).toFixed(3),f.imu?'':f.roll,f.imu?'':f.pitch,f.imu?'':f.heading,
-      f.rx?.n,f.rx?.ms,f.rx?.hex].join(','));
+/* 在线调参交互与 CFG 校验帧发送 */
+function setCfgBadge(text, cls = '') {
+  put('cfgState', text);
+  $('cfgState').className = 'tag' + (cls ? ' ' + cls : '');
+}
+function loadTuneInputs(target) {
+  const p = pidStore[target];
+  $('inKp').value = p.kp.toFixed(3);
+  $('inKi').value = p.ki.toFixed(3);
+  $('inKd').value = p.kd.toFixed(3);
+}
+$('tuneBtn').onclick = () => {
+  const open = $('tunePanel').hidden;
+  $('tunePanel').hidden = !open;
+  $('tuneBtn').setAttribute('aria-pressed', String(open));
+  setTimeout(() => { plot(); renderGrayRibbon(view(), cursor); }, 20);
+};
+document.querySelectorAll('[data-pid]').forEach(btn => {
+  btn.onclick = () => {
+    activeTuneTarget = btn.dataset.pid;
+    document.querySelectorAll('[data-pid]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    loadTuneInputs(activeTuneTarget);
+  };
+});
+function scaleGainInputs(factor) {
+  $('inKp').value = clamp(Number($('inKp').value) * factor, 0, 1000).toFixed(3);
+  $('inKd').value = clamp(Number($('inKd').value) * factor, 0, 1000).toFixed(3);
+}
+$('scaleDown').onclick = () => scaleGainInputs(0.9);
+$('scaleUp').onclick = () => scaleGainInputs(1.1);
+
+async function sendCfgCommand(target, kp, ki, kd) {
+  if (!connected || !session?.port?.writable) return;
+  const id = (cfgSeq++ & 0xFFFE) || 1;
+  const kpM = Math.round(clamp(kp, 0, 1000) * 1000);
+  const kiM = Math.round(clamp(ki, 0, 1000) * 1000);
+  const kdM = Math.round(clamp(kd, 0, 1000) * 1000);
+  const body = `CFG ${id} ${target} ${kpM} ${kiM} ${kdM}`;
+  let sum = 0;
+  for (let i = 0; i < body.length; ++i) sum ^= body.charCodeAt(i);
+  const frame = `${body}*${sum.toString(16).toUpperCase().padStart(2, '0')}\r\n`;
+
+  let writer = null;
+  try {
+    writer = session.port.writable.getWriter();
+    await writer.write(new TextEncoder().encode(frame));
+  } catch (e) {
+    setCfgBadge('发送失败：' + e.message, 'danger');
+    return;
+  } finally {
+    writer?.releaseLock();
   }
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob(['\uFEFF',rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  a.download='car-'+Date.now()+'.csv';
+
+  if (pendingCfg) clearTimeout(pendingCfg.timer);
+  const summary = target === 'Q'
+    ? '回读请求'
+    : `${pidStore[target].label}(${target}) Kp=${(kpM / 1000).toFixed(3)} Ki=${(kiM / 1000).toFixed(3)} Kd=${(kdM / 1000).toFixed(3)}`;
+  setCfgBadge('已发送，等待车端 K= 确认…', 'blue');
+  pendingCfg = {
+    id, summary,
+    timer: setTimeout(() => {
+      pendingCfg = null;
+      setCfgBadge('未收到回执（请确认双端 LoRa TXD/RXD 与小车 PA9 已接通且为新版固件）', 'warn');
+    }, 1400)
+  };
+}
+$('queryCfg').onclick = () => sendCfgCommand('Q', 0, 0, 0);
+$('sendCfg').onclick = () => sendCfgCommand(
+  activeTuneTarget,
+  Number($('inKp').value) || 0,
+  Number($('inKi').value) || 0,
+  Number($('inKd').value) || 0
+);
+
+/* CSV 导出（向下兼容并完整包含新增高精度诊断列与当前 PID 参数快照） */
+$('save').onclick = () => {
+  if (!samples.length) return;
+  const rows = [[
+    'pc_time_utc','seq','uptime_ms','task','stage','stage_name','lap','mode','outer_loop',
+    'left_cm_s','right_cm_s','target_left_cm_s','target_right_cm_s','diff_actual_cm_s','diff_target_cm_s',
+    'ctrl_err','p_out_cm_s','d_out_cm_s','gyro_z_dps','yaw_deg','gray_hex','imu_status',
+    'left_cm','right_cm','left_pwm_pct','right_pwm_pct','transition','phase_quality','previous_phase_s',
+    'roll_deg','pitch_deg','heading_deg','uart_0_seq','uart_0_ms','uart_0_hex',
+    'turn_kp_kd','yaw_kp_kd','speed_kp_ki_kd'
+  ].join(',')];
+  const tStr = `${pidStore.T.kp}/${pidStore.T.kd}`;
+  const yStr = `${pidStore.Y.kp}/${pidStore.Y.kd}`;
+  const sStr = `${pidStore.S.kp}/${pidStore.S.ki}/${pidStore.S.kd}`;
+  for (const f of samples) {
+    rows.push([
+      f.pc, f.n, f.ms, f.task, f.stage, stageLabel(f.task, f.stage), f.lap, f.mode, f.loop,
+      f.L, f.R, f.tL ?? '', f.tR ?? '', f.dV.toFixed(2), f.dVCmd !== null ? f.dVCmd.toFixed(2) : '',
+      f.ctrlErr.toFixed(2), f.pOut ?? '', f.dOut ?? '', f.gz.toFixed(2), f.yaw, f.gray, f.imu,
+      f.xl ?? '', f.xr ?? '', f.pl ?? '', f.pr ?? '',
+      f.change, f.quality, f.duration === null ? '' : (f.duration / 1000).toFixed(3),
+      f.imu ? '' : (f.roll ?? ''), f.imu ? '' : (f.pitch ?? ''), f.imu ? '' : (f.heading ?? ''),
+      f.rx?.n ?? '', f.rx?.ms ?? '', f.rx?.hex ?? '',
+      tStr, yStr, sStr
+    ].join(','));
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF', rows.join('\r\n')], {type: 'text/csv;charset=utf-8'}));
+  a.download = 'car-diag-' + Date.now() + '.csv';
   a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 };
 
-// 同一个接收器切换波特率时，先取消读操作并释放串口，再以新设置重开。
-function setPortState(open,busy=false){
-  connected=open;
-  $('connect').disabled=busy || !navigator.serial;
-  $('baud').disabled=busy;
-  $('connect').classList.toggle('open',open);
-  $('connect').querySelector('span').textContent=open?'断开连接':busy?'连接中…':'连接串口';
-  refreshLink();
+/* 壁纸主题切换 */
+const wallpaper = $('wallpaper');
+const themeKey = 'car-monitor.wallpaper';
+function setWallpaper(enabled) {
+  document.documentElement.classList.toggle('wall', enabled);
+  $('theme').setAttribute('aria-pressed', String(enabled));
+  $('theme').title = enabled ? '关闭动态壁纸，切换到浅色背景' : '使用 VS Code 动态壁纸';
+  wallpaper.hidden = !enabled;
+  if (enabled) wallpaper.src = 'assets/vscode-background.gif';
+  else wallpaper.removeAttribute('src');
+  plot();
+  renderGrayRibbon(view(), cursor);
 }
-function interrupt(action){
-  if(!session?.reader || session.action) return;
-  session.action=action;
-  $('connect').disabled=$('baud').disabled=true;
-  session.reader.cancel().catch(()=>{});
+wallpaper.onerror = () => {
+  setWallpaper(false);
+  $('theme').title = '未找到 tools/assets/vscode-background.gif，已保持清爽浅色主题';
+};
+$('theme').onclick = () => {
+  const enabled = wallpaper.hidden;
+  setWallpaper(enabled);
+  try { localStorage.setItem(themeKey, String(enabled)); } catch {}
+};
+
+/* Web Serial 串口会话管理 */
+function setPortState(open, busy = false) {
+  connected = open;
+  $('connect').disabled = busy || !navigator.serial;
+  $('baud').disabled = busy;
+  $('connect').classList.toggle('open', open);
+  $('connect').querySelector('span').textContent = open ? '断开连接' : busy ? '连接中…' : '连接串口';
+  updateControls();
 }
-$('baud').onchange=()=>{
-  if(connected) interrupt('reopen');
+function interrupt(action) {
+  if (!session?.reader || session.action) return;
+  session.action = action;
+  $('connect').disabled = $('baud').disabled = true;
+  session.reader.cancel().catch(() => {});
+}
+$('baud').onchange = () => {
+  if (connected) interrupt('reopen');
   else refreshLink();
 };
-$('connect').onclick=async()=>{
-  if(session){interrupt('stop');return;}
-  const s={port:null,reader:null,action:''};
-  session=s;
-  problem='';
-  setPortState(false,true);
-  try{
-    s.port=await navigator.serial.requestPort();
-    do{
-      s.action='';
-      await s.port.open({baudRate:Number($('baud').value),dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
-      try{
-        s.reader=s.port.readable.getReader();
-        const decoder=new TextDecoder();
-        pending=''; arrivals.length=0;
-        uartPart=uartComplete=null;
-        lastValid=null;openedAt=now();
+$('connect').onclick = async () => {
+  if (session) { interrupt('stop'); return; }
+  const s = {port: null, reader: null, action: ''};
+  session = s;
+  problem = '';
+  setPortState(false, true);
+  try {
+    s.port = await navigator.serial.requestPort();
+    do {
+      s.action = '';
+      await s.port.open({baudRate: Number($('baud').value), dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none'});
+      try {
+        s.reader = s.port.readable.getReader();
+        const decoder = new TextDecoder();
+        pending = ''; arrivals.length = 0;
+        uartPart = uartComplete = null;
+        lastValid = null; openedAt = now(); syncedOnce = false;
         setPortState(true);
-        while(!s.action){
-          const {value,done}=await s.reader.read();
-          if(done){
-            if(!s.action) throw new Error('串口数据流已关闭');
+        while (!s.action) {
+          const {value, done} = await s.reader.read();
+          if (done) {
+            if (!s.action) throw new Error('串口数据流已关闭');
             break;
           }
-          if(value && !s.action) ingest(decoder.decode(value,{stream:true}));
+          if (value && !s.action) ingest(decoder.decode(value, {stream: true}));
         }
-      }finally{
-        s.reader?.releaseLock();s.reader=null;
-        setPortState(false,true);
-        await s.port.close().catch(()=>{});
+      } finally {
+        s.reader?.releaseLock(); s.reader = null;
+        setPortState(false, true);
+        await s.port.close().catch(() => {});
       }
-    }while(s.action==='reopen');
-  }catch(e){
-    const cancelled=!s.port && ['NotFoundError','AbortError'].includes(e.name);
-    if(!cancelled && s.action!=='stop'){
-      problem='串口连接异常，请检查接收器是否插好，或关闭占用端口的程序。'+e.message;
+    } while (s.action === 'reopen');
+  } catch (e) {
+    const cancelled = !s.port && ['NotFoundError', 'AbortError'].includes(e.name);
+    if (!cancelled && s.action !== 'stop') {
+      problem = '串口打开失败，请检查接收器连接或关闭占用该 COM 口的其他软件（' + e.message + '）';
     }
-  }finally{
-    session=null;
+  } finally {
+    session = null;
     setPortState(false);
   }
 };
-if(navigator.serial){
-  navigator.serial.addEventListener('disconnect',e=>{
-    if(session && (e.target===session.port || e.port===session.port) && session.action!=='stop'){
-      problem='接收器已拔出。重新插入后，请再次连接串口。';
+
+if (navigator.serial) {
+  navigator.serial.addEventListener('disconnect', e => {
+    if (session && (e.target === session.port || e.port === session.port) && session.action !== 'stop') {
+      problem = 'USB 接收器已拔出，重新插入后请再次点击连接串口';
       interrupt('lost');
     }
   });
-}else{
-  problem='当前环境没有 Web Serial，请用电脑版 Chrome 或 Edge 打开本地文件。';
+} else {
+  problem = '当前浏览器不支持 Web Serial，请使用桌面版 Chrome 或 Edge 打开此页面';
 }
-setInterval(refreshLink,150);
-window.addEventListener('resize',plot);
-let savedTheme=null;
-try{savedTheme=localStorage.getItem(themeKey);}catch{}
-setWallpaper(savedTheme===null ? !matchMedia('(prefers-reduced-motion: reduce)').matches : savedTheme==='true');
+
+setInterval(refreshLink, 150);
+window.addEventListener('resize', () => { plot(); renderGrayRibbon(view(), cursor); });
+updateLegend();
+loadTuneInputs('T');
+let savedTheme = null;
+try { savedTheme = localStorage.getItem(themeKey); } catch {}
+setWallpaper(savedTheme === null ? false : savedTheme === 'true');
 setPortState(false);
 setPaused(false);
 </script>

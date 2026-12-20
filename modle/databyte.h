@@ -45,7 +45,9 @@ typedef enum {                                      /* 软件用途必须与模�
 typedef enum {
     VOFA_PID_LEFT  = 'L',//左轮速度环
     VOFA_PID_RIGHT = 'R',//右轮速度环
-    VOFA_PID_SPEED = 'S' //左右轮速度环
+    VOFA_PID_SPEED = 'S',//左右轮速度环
+    VOFA_PID_TURN  = 'T',//灰度巡线转向环
+    VOFA_PID_YAW   = 'Y' //航向保持转向环
 } VofaPidTarget_t;
 
 typedef enum {

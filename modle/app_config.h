@@ -5,7 +5,7 @@
 #define PI 3.14159265358979323846f
 #endif
 
-#define LORA_STATUS_PERIOD_MS   200U    /* UART1 透传上报间隔，单位毫秒，设为 0 关闭上报。 */
+#define LORA_STATUS_PERIOD_MS   80U     /* UART1 透传上报间隔 80ms (12.5Hz)，适配 19.2kbps 默认空速；设为 0 关闭上报。 */
 #define BOARD_COMM_DIVIDER      1U      /* UART2 每几个 20 ms 控制周期上报运动数据，0 关闭自动上报。 */
 
 /* 电机速度环 PID 参数 */
